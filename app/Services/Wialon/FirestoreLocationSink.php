@@ -51,6 +51,7 @@ class FirestoreLocationSink implements LocationSink
                     'transit_mixer_location' => ['id' => 1, 'transit_mixer_id' => (int) $mixer->id, 'latitude' => $f['lat'], 'longitude' => $f['lng']],
                     'speed_kmh'              => $f['speed'],
                     'recorded_at'            => $f['at']->format('Y-m-d H:i:s'),
+                    'recorded_ts'            => $f['ts'] ?? null,   // Wialon's own unix time: the screens tell how old it is
                     'source'                 => 'wialon',
                     'current_activity'       => self::activity($trip),
                     'is_show_on_map'         => true,
@@ -58,6 +59,23 @@ class FirestoreLocationSink implements LocationSink
             }
         } catch (\Throwable $e) {
             Log::warning('[Wialon] Firestore live position not published: ' . $e->getMessage());
+        }
+    }
+
+    /** A trip that is back: its document is removed once, so the truck leaves the map. */
+    public function finished(array $trips): void
+    {
+        try {
+            $db = app('firebase.firestore')->database();
+            foreach ($trips as $trip) {
+                if (! Cache::add('wialon-fs-done:' . $trip->id, true, now()->addDay())) {
+                    continue;
+                }
+                $db->collection(FirestoreCollections::driverLocations())->document('orderId_' . $trip->order_id)
+                    ->collection('drivers')->document('t' . $trip->id)->delete();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('[Wialon] Firestore live position not removed: ' . $e->getMessage());
         }
     }
 

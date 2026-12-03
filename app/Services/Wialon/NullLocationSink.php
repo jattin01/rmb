@@ -8,4 +8,8 @@ class NullLocationSink implements LocationSink
     public function publish(array $fresh): void
     {
     }
+
+    public function finished(array $trips): void
+    {
+    }
 }

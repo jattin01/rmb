@@ -107,10 +107,16 @@ class WialonLinkTest extends TestCase
 
         $sink = new class implements LocationSink {
             public array $published = [];
+            public array $finished = [];
 
             public function publish(array $fresh): void
             {
                 $this->published[] = $fresh;
+            }
+
+            public function finished(array $trips): void
+            {
+                $this->finished[] = $trips;
             }
         };
         $poller = new PositionPoller($sink);
@@ -123,6 +129,7 @@ class WialonLinkTest extends TestCase
         $this->assertSame(1, $stored());
         $this->assertCount(1, $sink->published);
         $this->assertSame($trip->id, $sink->published[0][0]['trip']->id);
+        $this->assertSame($t, $sink->published[0][0]['ts'], 'the screens get the Wialon time of the position to tell how old it is');
         $this->assertEquals(25.2, $sink->published[0][0]['lat']);
 
         // The same reading again, and an older one, are not new GPS readings.
@@ -167,5 +174,32 @@ class WialonLinkTest extends TestCase
         // Loading in 1 hour: followed.
         $trip->forceFill($base + ['planned_loading_start' => $now->copy()->addHour(), 'planned_return_end' => $now->copy()->addHours(4), 'actual_return_end' => null])->save();
         $this->assertSame(1, $poller->run($settings, $pos)['trips']);
+    }
+
+    public function test_a_trip_that_came_back_is_taken_off_the_live_screens(): void
+    {
+        [$mixer] = $this->uniqueMixers(1);
+        $settings = $this->settings();
+        $now = ScheduleClock::now();
+        $trip = LiveOrderSchedule::orderBy('id')->first();
+        $trip->forceFill(['group_company_id' => $this->company, 'status' => 'Active', 'transit_mixer' => $mixer->truck_name,
+            'planned_loading_start' => $now->copy()->subHours(2), 'planned_return_end' => $now->copy()->subMinutes(20), 'actual_return_end' => $now->copy()->subMinutes(10)])->save();
+
+        $sink = new class implements LocationSink {
+            public array $finished = [];
+
+            public function publish(array $fresh): void
+            {
+            }
+
+            public function finished(array $trips): void
+            {
+                $this->finished[] = array_map(fn ($t) => $t->id, $trips);
+            }
+        };
+        (new PositionPoller($sink))->run($settings, []);
+
+        $this->assertNotEmpty($sink->finished);
+        $this->assertContains($trip->id, $sink->finished[0]);
     }
 }

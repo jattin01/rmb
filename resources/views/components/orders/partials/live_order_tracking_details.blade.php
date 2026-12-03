@@ -14,6 +14,7 @@
                     <h6>Order {{$orderDetail -> order_no}}</h6>
                 </div>
 
+                <div id="gpsLastSeen" class="mt-3 small text-muted"></div>
                 <div class="order-map mt-3" id="map">
 
                 </div>
@@ -368,6 +369,20 @@
                 if (currentSelectedTruck !== null && truckMarkers[currentSelectedTruck]) {
                     updateMainPolyline(startPosition, endPosition, truckMarkers[currentSelectedTruck].marker.position, directionsService, directionsRenderer);
                 }
+
+                // GPS status of the trucks: where from, how old, how fast (Wialon positions carry recorded_ts).
+                const gpsRows = [];
+                data.forEach((d) => {
+                    const t = d.data();
+                    if (t.source !== 'wialon' || !t.recorded_ts) { return; }
+                    const age = Math.max(0, Math.round((Date.now() / 1000 - t.recorded_ts) / 60));
+                    const live = age < 2;
+                    gpsRows.push('<span class="mr-3" style="white-space:nowrap;color:' + (live ? '#198754' : '#b02a37') + '">'
+                        + (t.transit_mixer_detail?.truck_name || '') + ': ' + (live ? 'GPS live' : 'not live, last seen ' + age + ' min ago')
+                        + (t.speed_kmh != null ? ' · ' + Math.round(t.speed_kmh) + ' km/h' : '') + '</span>');
+                });
+                const gpsBox = document.getElementById('gpsLastSeen');
+                if (gpsBox) { gpsBox.innerHTML = gpsRows.join(''); }
 
                 //Remove deleted collection document of truck
                 let deletedDocument = truckMarkers.findIndex(truckDocumentSingle => !driverIds.includes(truckDocumentSingle.driver_id));

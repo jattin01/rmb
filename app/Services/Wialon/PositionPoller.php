@@ -70,11 +70,18 @@ class PositionPoller
             }
             if ($seenVehicle[$vehicleKey]) {
                 $fresh[] = ['kind' => $f['kind'], 'trip' => $f['trip'], 'vehicle' => $f['vehicle'], 'lat' => $pos['lat'], 'lng' => $pos['lng'],
-                    'speed' => $pos['speed'], 'course' => $pos['course'] ?? null, 'at' => $at];
+                    'speed' => $pos['speed'], 'course' => $pos['course'] ?? null, 'at' => $at, 'ts' => (int) $pos['t']];
             }
         }
         if ($fresh) {
             $this->sink->publish($fresh);
+        }
+
+        // Trucks that came back in the last hours leave the live screens.
+        $back = LiveOrderSchedule::where('group_company_id', $companyId)->where('status', ConstantHelper::ACTIVE)
+            ->whereNotNull('actual_return_end')->where('actual_return_end', '>=', $now->copy()->subHours(6))->get()->all();
+        if ($back) {
+            $this->sink->finished($back);
         }
 
         return $out;

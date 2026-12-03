@@ -225,6 +225,16 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
             return view('components.settings.index');
         })->name(RouteConstantHelper::SETTINGS_HOME);
 
+        // GPS (Wialon): token, unit-name codes, vehicle list and how each unit is linked (by name).
+        Route::controller(\App\Http\Controllers\WialonSettingController::class)->prefix('gps')->group(function () {
+            Route::get('/', 'edit')->name('settings.wialon');
+            Route::put('/', 'update')->name('settings.wialon.update');
+            Route::post('/test', 'test')->name('settings.wialon.test');
+            Route::post('/sync', 'sync')->name('settings.wialon.sync');
+            Route::post('/units/{unit}/link', 'link')->whereNumber('unit')->name('settings.wialon.link');
+            Route::delete('/units/{unit}/link', 'unlink')->whereNumber('unit')->name('settings.wialon.unlink');
+        });
+
         //Batching Plant
         Route::controller(BatchingPlantController::class)->prefix('batching-plants')->group(function () {
             Route::get('/', 'index')->name(RouteConstantHelper::SETTINGS_BATCHING_PLANT_INDEX);

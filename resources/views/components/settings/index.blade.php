@@ -46,6 +46,16 @@
                             </div>
                         </div>
                         <div class = "col-md-3 text-center">
+                            <div class = "settings-block" data-url = "{{route('settings.wialon')}}" onclick = "redirectToPage(this)">
+                                <div class = "settings-block-img">
+                                <img src = "{{asset('assets/img/locations_icon.svg')}}" />
+                                </div>
+                                <div>
+                                    GPS (Wialon)
+                                </div>
+                            </div>
+                        </div>
+                        <div class = "col-md-3 text-center">
                             <div class = "settings-block" data-url = "{{route('settings.companyLocations.index')}}" onclick = "redirectToPage(this)">
                                 <div class = "settings-block-img">
                                 <img src = "{{asset('assets/img/locations_icon.svg')}}" />

@@ -14,4 +14,11 @@ interface LocationSink
      *                          lat:float, lng:float, speed:?float, course:?float, at:\Carbon\Carbon}>  $fresh  one entry per trip with a new position
      */
     public function publish(array $fresh): void;
+
+    /**
+     * Trips that are back at the plant: their live position is taken off the screens.
+     *
+     * @param  array<int, \Illuminate\Database\Eloquent\Model>  $trips
+     */
+    public function finished(array $trips): void;
 }
