@@ -26,6 +26,15 @@ class WialonLinkTest extends TestCase
 
     private int $company = 1;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The local copy holds the real Wialon settings and units; each test starts from an empty set (rolled back).
+        \App\Models\WialonUnit::query()->delete();
+        \App\Models\WialonSetting::query()->delete();
+        \App\Models\LiveVehiclePosition::query()->delete();
+    }
+
     /** @return array<int, TransitMixer> the company's mixers whose name is used once, by name key */
     private function uniqueMixers(int $n): array
     {

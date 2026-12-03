@@ -184,6 +184,7 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
         Route::get('live-order/trip-details', 'getAssignedResources')->name('web.liveOrder.trip.resources');
         Route::post('live-order/assign-trip', 'assignTrip')->name('web.liveOrder.trip.assign');
         Route::get('live-order/details/{orderId}', 'getOrderDetail')->name('web.liveOrder.details');
+        Route::get('live-order/tracking/{orderId}', 'trackingStatus')->whereNumber('orderId')->name('web.liveOrder.tracking');
         Route::get('live-trip/details/{tripId}', 'getTripDetail')->name('web.liveTrip.details');
     });
 

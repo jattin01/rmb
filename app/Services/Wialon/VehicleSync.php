@@ -164,6 +164,13 @@ class VehicleSync
         return preg_replace('/[^A-Z0-9]/', '', $n);
     }
 
+    /** name key => vehicle, only where the name is used once (a name that is not unique is never guessed). */
+    public static function uniqueByNameKey(Collection $vehicles, string $column): Collection
+    {
+        return $vehicles->groupBy(fn ($v) => self::nameKey((string) $v->{$column}))
+            ->filter(fn ($g, $key) => $key !== '' && $g->count() === 1)->map(fn ($g) => $g->first());
+    }
+
     /** The letters a unit name starts with: "TM 188" -> "TM", "HRCP 001" -> "HRCP". */
     public static function code(?string $name): ?string
     {

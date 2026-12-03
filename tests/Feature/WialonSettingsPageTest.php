@@ -31,6 +31,10 @@ class WialonSettingsPageTest extends TestCase
         if (! $this->admin || ! $this->admin->access_rights->contains('group_company_id', $this->company)) {
             $this->markTestSkipped('Needs user 1 with access to company 1 in the local database copy.');
         }
+        // The local copy holds the real Wialon settings and units; each test starts from an empty set (rolled back).
+        \App\Models\WialonUnit::query()->delete();
+        \App\Models\WialonSetting::query()->delete();
+        \App\Models\LiveVehiclePosition::query()->delete();
     }
 
     private function mixers(int $n): array

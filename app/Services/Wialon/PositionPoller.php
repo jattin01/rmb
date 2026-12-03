@@ -127,8 +127,8 @@ class PositionPoller
         $pumps = LiveOrderPumpSchedule::where('group_company_id', $companyId)->where('status', ConstantHelper::ACTIVE)->whereNull('actual_return_end')
             ->where('planned_qc_start', '<=', $now->copy()->addMinutes($lead))->where('planned_return_end', '>=', $from)->get();
 
-        $mixers = $this->byNameKey(TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(), 'truck_name');
-        $pumpList = $this->byNameKey(Pump::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(), 'pump_name');
+        $mixers = VehicleSync::uniqueByNameKey(TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(), 'truck_name')->all();
+        $pumpList = VehicleSync::uniqueByNameKey(Pump::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(), 'pump_name')->all();
 
         $out = [];
         foreach ($trucks as $trip) {
@@ -145,13 +145,5 @@ class PositionPoller
         }
 
         return $out;
-    }
-
-    /** name key => vehicle, only where the name is used once (a name that is not unique is never guessed). */
-    private function byNameKey(Collection $vehicles, string $column): array
-    {
-        $groups = $vehicles->groupBy(fn ($v) => VehicleSync::nameKey((string) $v->{$column}));
-
-        return $groups->filter(fn ($g, $key) => $key !== '' && $g->count() === 1)->map(fn ($g) => $g->first())->all();
     }
 }

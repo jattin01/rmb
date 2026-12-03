@@ -14,9 +14,23 @@
                     <h6>Order {{$orderDetail -> order_no}}</h6>
                 </div>
 
-                <div id="gpsLastSeen" class="mt-3 small text-muted"></div>
                 <div class="order-map mt-3" id="map">
 
+                </div>
+
+                <div id="orderTracking" style="margin-top: 1.75rem;">
+                    <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Trucks on this order</p>
+                    <p id="orderTrackingNote" style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">GPS position from Wialon, refreshed every 15 seconds.</p>
+                    <div class="table-responsive">
+                        <table class="table general-table">
+                            <thead>
+                                <tr><th>Truck</th><th>Trip</th><th>Stage</th><th>GPS</th><th>Speed</th><th>Last seen</th></tr>
+                            </thead>
+                            <tbody id="orderTrackingRows">
+                                <tr><td colspan="6" class="text-muted">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="order-details mt-4">
@@ -370,20 +384,6 @@
                     updateMainPolyline(startPosition, endPosition, truckMarkers[currentSelectedTruck].marker.position, directionsService, directionsRenderer);
                 }
 
-                // GPS status of the trucks: where from, how old, how fast (Wialon positions carry recorded_ts).
-                const gpsRows = [];
-                data.forEach((d) => {
-                    const t = d.data();
-                    if (t.source !== 'wialon' || !t.recorded_ts) { return; }
-                    const age = Math.max(0, Math.round((Date.now() / 1000 - t.recorded_ts) / 60));
-                    const live = age < 2;
-                    gpsRows.push('<span class="mr-3" style="white-space:nowrap;color:' + (live ? '#198754' : '#b02a37') + '">'
-                        + (t.transit_mixer_detail?.truck_name || '') + ': ' + (live ? 'GPS live' : 'not live, last seen ' + age + ' min ago')
-                        + (t.speed_kmh != null ? ' · ' + Math.round(t.speed_kmh) + ' km/h' : '') + '</span>');
-                });
-                const gpsBox = document.getElementById('gpsLastSeen');
-                if (gpsBox) { gpsBox.innerHTML = gpsRows.join(''); }
-
                 //Remove deleted collection document of truck
                 let deletedDocument = truckMarkers.findIndex(truckDocumentSingle => !driverIds.includes(truckDocumentSingle.driver_id));
                 if (deletedDocument != -1)
@@ -444,15 +444,126 @@
 
     }
 
+    // ---- Order-wise tracking from the database (works without Firebase) -------------------------
+    var orderTrackingUrl = "{{ route('web.liveOrder.tracking', $orderDetail->id) }}";
+    var orderTrackingTimer = null;
+    var orderTrackingFitted = false;
+    var dbMarkers = {};
+    var OT_STATES = {
+        live:        ['GPS live', '#198754'],
+        not_live:    ['Not live', '#b02a37'],
+        no_position: ['No position yet', '#6c757d'],
+        no_unit:     ['No GPS unit linked', '#b26a00'],
+        no_truck:    ['Truck not found in the Optimizer', '#b26a00']
+    };
+
+    function otEscape(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
+
+    function otAgo(seconds) {
+        if (seconds === null || seconds === undefined) { return '-'; }
+        if (seconds < 60) { return seconds + ' sec ago'; }
+        var minutes = Math.round(seconds / 60);
+        if (minutes < 60) { return minutes + ' min ago'; }
+        var hours = Math.floor(minutes / 60);
+        if (hours < 48) { return hours + ' h ' + (minutes % 60) + ' min ago'; }
+        return Math.floor(hours / 24) + ' days ago';
+    }
+
+    function renderOrderTracking(data) {
+        var body = document.getElementById('orderTrackingRows');
+        if (!body) { return; }
+        if (!data.trucks.length) {
+            body.innerHTML = '<tr><td colspan="6" class="text-muted">No trucks on this order.</td></tr>';
+            return;
+        }
+        body.innerHTML = data.trucks.map(function (t) {
+            var state = OT_STATES[t.state] || OT_STATES.no_position;
+            return '<tr>'
+                + '<td><strong>' + otEscape(t.truck) + '</strong>' + (t.driver ? '<div class="text-muted small">' + otEscape(t.driver) + '</div>' : '') + '</td>'
+                + '<td>' + t.trip + ' <span class="text-muted small">of ' + t.trips + '</span></td>'
+                + '<td>' + otEscape(t.stage || 'Not started') + '</td>'
+                + '<td><span style="color:' + state[1] + '; font-weight: 600;">' + state[0] + '</span></td>'
+                + '<td>' + (t.speedKmh !== null ? t.speedKmh + ' km/h' : '-') + '</td>'
+                + '<td>' + (t.recordedAt ? (t.ageSeconds > 86400 ? t.recordedAt.slice(0, 10) : t.recordedAt.slice(11, 19)) + '<div class="text-muted small">' + otAgo(t.ageSeconds) + '</div>' : '-') + '</td>'
+                + '</tr>';
+        }).join('');
+        drawDbMarkers(data.trucks);
+    }
+
+    // The trucks on the map from the database. When Firestore already draws them, these are not drawn too.
+    function drawDbMarkers(trucks) {
+        if (!map || typeof google === 'undefined') { return; }
+        if (truckMarkers.length > 0) {
+            Object.keys(dbMarkers).forEach(function (id) { dbMarkers[id].map = null; });
+            dbMarkers = {};
+            return;
+        }
+        var seen = {};
+        var bounds = new google.maps.LatLngBounds();
+        var any = false;
+        trucks.forEach(function (t) {
+            if (t.lat === null || t.lng === null) { return; }
+            var position = new google.maps.LatLng(t.lat, t.lng);
+            var title = t.truck + (t.speedKmh !== null ? ' · ' + t.speedKmh + ' km/h' : '') + ' · ' + (t.state === 'live' ? 'GPS live' : 'last seen ' + otAgo(t.ageSeconds));
+            seen[t.tripId] = true;
+            if (dbMarkers[t.tripId]) {
+                dbMarkers[t.tripId].position = position;
+                dbMarkers[t.tripId].title = title;
+                dbMarkers[t.tripId].content.style.opacity = t.state === 'live' ? '1' : '0.5';
+            } else {
+                var icon = document.createElement('img');
+                icon.src = "{{ asset('assets/img/truck_icon.svg') }}";
+                icon.style.opacity = t.state === 'live' ? '1' : '0.5';
+                dbMarkers[t.tripId] = new google.maps.marker.AdvancedMarkerElement({position: position, map: map, title: title, content: icon});
+            }
+            bounds.extend(position);
+            any = true;
+        });
+        Object.keys(dbMarkers).forEach(function (id) {
+            if (!seen[id]) { dbMarkers[id].map = null; delete dbMarkers[id]; }
+        });
+        if (any && !orderTrackingFitted) {
+            if (startPosition) { bounds.extend(startPosition); }
+            if (endPosition) { bounds.extend(endPosition); }
+            map.fitBounds(bounds);
+            orderTrackingFitted = true;
+        }
+    }
+
+    function loadOrderTracking() {
+        fetch(orderTrackingUrl, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { return response.json(); })
+            .then(renderOrderTracking)
+            .catch(function (error) { console.log('Order tracking: ', error); });
+    }
+
+    function startOrderTracking() {
+        stopOrderTracking();
+        loadOrderTracking();
+        orderTrackingTimer = setInterval(loadOrderTracking, 15000);
+    }
+
+    function stopOrderTracking() {
+        if (orderTrackingTimer) { clearInterval(orderTrackingTimer); orderTrackingTimer = null; }
+    }
+
     scriptInitialization();
-    // Start Firestore listener when the modal is shown
+    // Start tracking (database table and, when Firebase has them, the live markers) when the popup is shown
     $('#liveOrderTrackDetails').on('shown.bs.modal', function () {
+        startOrderTracking();
         startRealtimeTracking();
-        console.log('Firestore listener started');
+        console.log('Order tracking started');
     });
 
-    // Stop Firestore listener when the modal is hidden
+    // Stop it when the popup is hidden
     $('#liveOrderTrackDetails').on('hidden.bs.modal', function () {
+        stopOrderTracking();
+        Object.keys(dbMarkers).forEach(function (id) { dbMarkers[id].map = null; });
+        dbMarkers = {};
         if (unsubscribe) {
             unsubscribe();
             console.log('Firestore listener stopped');

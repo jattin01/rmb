@@ -116,6 +116,18 @@ class LiveOrderController extends Controller
         }
     }
 
+    /**
+     * Order-wise tracking for the admin popup: each truck of the live order with its trip, stage and the
+     * Wialon position of its unit, from the database. The popup asks again every few seconds.
+     */
+    public function trackingStatus(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+
+        return response()->json(app(\App\Services\Wialon\OrderTracking::class)->forOrder($order));
+    }
+
     public function getOrderDetail(Request $request, String $orderId)
     {
         try {
