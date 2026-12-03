@@ -376,7 +376,7 @@ class LiveOrderHelper
         }
 
         $live_marker_width = 0;
-        $currentDateTime = Carbon::now() -> setDateFrom($startDateTime) -> addHours(5) -> addMinutes(30);
+        $currentDateTime = \App\Helpers\ScheduleClock::now() -> setDateFrom($startDateTime);
 
         if ($currentDateTime -> lte($startDateTime)) {
             $live_marker_width = 0;
@@ -476,7 +476,7 @@ class LiveOrderHelper
         }
 
         $live_marker_width = 0;
-        $currentDateTime = Carbon::now() -> setDateFrom($startDateTime) -> addHours(5) -> addMinutes(30);
+        $currentDateTime = \App\Helpers\ScheduleClock::now() -> setDateFrom($startDateTime);
 
         if ($currentDateTime -> lte($startDateTime)) {
             $live_marker_width = 0;

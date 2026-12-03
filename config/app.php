@@ -72,6 +72,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // The company's clock for planned and actual times (see App\Helpers\ScheduleClock).
+    'schedule_timezone' => env('SCHEDULE_TIMEZONE', 'Asia/Dubai'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

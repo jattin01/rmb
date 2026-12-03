@@ -2766,6 +2766,52 @@ class OrderScheduleHelper
         }
     }
 
+    /**
+     * Columns that say a live trip / pump job has begun (actual_loading_start, actual_qc_start ...).
+     * A running order keeps these, so it must never be deleted and rebuilt.
+     */
+    private static function liveOrderStarted(LiveOrder $liveOrder): bool
+    {
+        foreach ([$liveOrder->schedule, $liveOrder->pump_schedule] as $rows) {
+            foreach ($rows as $row) {
+                foreach ($row->getAttributes() as $column => $value) {
+                    if ($value !== null && preg_match('/^actual_.*_start$/', $column)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Delete one live order with its trips, reports, rejections and pump jobs. */
+    private static function deleteLiveOrder(LiveOrder $liveOrder): void
+    {
+        foreach ($liveOrder->schedule as $liveSch) {
+            foreach ($liveSch->reports as $liveReport) {
+                $liveReport->delete();
+            }
+            foreach ($liveSch->rejections as $liveRejection) {
+                $liveRejection->delete();
+            }
+            $liveSch->delete();
+        }
+        foreach ($liveOrder->pump_schedule as $livePumpSch) {
+            $livePumpSch->delete();
+        }
+        $liveOrder->delete();
+    }
+
+    /**
+     * Builds the live schedule from the published orders of the company's day.
+     *
+     * Incremental: a live order that has already started (any actual_*_start set: GPS, driver or
+     * dispatch) is kept exactly as it is, so a running order and its actual times survive another
+     * publish and the 06:00 change. Live orders that have not started are rebuilt from the latest
+     * published plan. Live orders of other days are not touched, and a not-started live order whose
+     * order is no longer published is removed.
+     */
     public static function generateLiveSchedule(int $companyId, string $scheduleDate)
     {
         DB::beginTransaction();
@@ -2773,33 +2819,37 @@ class OrderScheduleHelper
         try {
             $shift_timings = GroupCompanyHelper::getShiftTime($companyId, $scheduleDate);
 
-            $currentLiveSchedule = LiveOrder::with("schedule", "pump_schedule")->where('group_company_id', $companyId)->get(); // Need to change
-            if ($currentLiveSchedule->count() > 0) { // Old live schedule exits
-                foreach ($currentLiveSchedule as $currLiveSchedule) {
-                    foreach ($currLiveSchedule->schedule as $liveSch) {
-                        foreach ($liveSch->reports as $liveReport) {
-                            $liveReport->delete();
-                        }
-                        foreach ($liveSch->rejections as $liveRejections) {
-                            $liveRejections->delete();
-                        }
-                        $liveSch->delete();
-                    }
-                    foreach ($currLiveSchedule->pump_schedule as $livePumpSch) {
-                        $livePumpSch->delete();
-                    }
-                    $currLiveSchedule->delete();
-                }
-            }
             $publishedSchedule = Order::select('id', 'structural_reference_id', 'customer_id', 'project_id', 'cust_product_id', 'is_technician_required', 'company_location_id', 'site_id', 'group_company_id', 'order_no', 'customer', 'project', 'site', 'mix_code', 'quantity', 'delivery_date', 'interval', 'pump', 'pump_qty', 'location', 'travel_to_site', 'return_to_plant', 'start_time AS planned_start_time', 'end_time AS planned_end_time', 'deviation AS planned_deviation')->ByCompanyScheduleDate($companyId, $shift_timings['start_time'], $shift_timings['end_time'])->with('pump_schedule', 'schedule')
                 ->whereNotNull('published_by')
                 ->get();
 
             $publishedScheduleCollection = $publishedSchedule; // To make orders inactive
+            $publishedIds = $publishedSchedule->pluck('id')->all();
+
+            $liveOrders = LiveOrder::with('schedule', 'pump_schedule')->where('group_company_id', $companyId)
+                ->whereIn('og_order_id', $publishedIds)->get()->keyBy('og_order_id');
+
+            // Not started and no longer published (unpublished or removed): remove from the live schedule.
+            $gone = LiveOrder::with('schedule', 'pump_schedule')->where('group_company_id', $companyId)
+                ->whereBetween('delivery_date', [$shift_timings['start_time'], $shift_timings['end_time']])
+                ->whereNotIn('og_order_id', $publishedIds ?: [0])->get();
+            foreach ($gone as $goneOrder) {
+                if (! self::liveOrderStarted($goneOrder)) {
+                    self::deleteLiveOrder($goneOrder);
+                }
+            }
+
             $publishedSchedule = $publishedSchedule->makeHidden(['created_at', 'updated_at', 'deleted_at', 'published_by', 'interval_deviation', 'deviation_reason'])
                 ->toArray();
-            $firestoreLiveOrderTripsDoc = collect([]);
             foreach ($publishedSchedule as $pubScheduleKey => $pubSchedule) {
+                $existingLive = $liveOrders->get($pubSchedule['id']);
+                if ($existingLive) {
+                    if (self::liveOrderStarted($existingLive)) {
+                        continue; // running: keep its trips and actual times
+                    }
+                    self::deleteLiveOrder($existingLive); // not started: take the latest plan
+                }
+
                 $currentSchedule = $pubSchedule['schedule'];
                 $currentPumpSchedule = $pubSchedule['pump_schedule'];
 
@@ -2813,23 +2863,21 @@ class OrderScheduleHelper
                 foreach ($currentSchedule as &$subPubSch) {
                     $subPubSch['order_id'] = $currentOrder->id;
                     LiveOrderSchedule::insert($subPubSch);
-                    $firestoreLiveOrderTripsDoc->push($subPubSch);
                 }
                 foreach ($currentPumpSchedule as &$subPubSchPump) {
                     $subPubSchPump['order_id'] = $currentOrder->id;
                     LiveOrderPumpSchedule::insert($subPubSchPump);
                 }
+                unset($subPubSch, $subPubSchPump);
 
                 $publishedScheduleCollection[$pubScheduleKey]->status = ConstantHelper::INACTIVE;
                 $publishedScheduleCollection[$pubScheduleKey]->save();
             }
             DB::commit();
-            // $firestore = new FirestoreHelper();
-            // $firestore -> createBulkDocuments($firestoreLiveOrderTripsDoc);
-
         } catch (Exception $ex) {
             DB::rollBack();
-            dd($ex->getMessage() . ' at line -> ' . $ex->getLine() . " in file " . $ex->getFile());
+            Log::error('generateLiveSchedule failed: ' . $ex->getMessage() . ' at line ' . $ex->getLine() . ' in ' . $ex->getFile());
+            throw $ex;
         }
     }
 }

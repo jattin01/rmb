@@ -71,7 +71,7 @@ class LiveOrderController extends Controller
                         $pumpTrip -> save();
                     }
                 }
-                $trip -> actual_loading_start = Carbon::now() ->addHours(5) -> addMinutes(30);
+                $trip -> actual_loading_start = \App\Helpers\ScheduleClock::now();
                 $driver = DriverTransitMixer::where([
                     ['transit_mixer_id', $trip -> transit_mixer_id],
                     ['status', ConstantHelper::ACTIVE]
@@ -94,7 +94,7 @@ class LiveOrderController extends Controller
                         ]);
                     }
                     DB::commit();
-                    $currentTime = Carbon::now() -> addHours(5) -> addMinutes(30);
+                    $currentTime = \App\Helpers\ScheduleClock::now();
                     $delay = Carbon::parse($trip -> planned_loading_end) -> diffInMinutes($currentTime);
                     if($delay){
                        

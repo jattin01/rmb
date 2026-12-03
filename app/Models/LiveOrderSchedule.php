@@ -119,7 +119,7 @@ class LiveOrderSchedule extends Model
     public function getCurrentActivityPercentage()
     {
         $currentActivity = $this -> getCurrentActivity();
-        $currentTime = Carbon::now() -> addHours(5) -> addMinutes(30);
+        $currentTime = \App\Helpers\ScheduleClock::now();
         $actualStartTime = "";
         $currentTrip = $this -> getAttributes();
         $percentage= 0;

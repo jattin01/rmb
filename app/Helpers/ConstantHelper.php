@@ -234,7 +234,7 @@ class ConstantHelper
     const DRIVER_LOCATIONS_FIRESTORE_COLLECTION = "driver_locations";
     const DRIVER_LOCATIONS_FIRESTORE_DOCUMENT = "orderId_";
     const DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION = "drivers";
-    const USER_DEFAULT_TIMEZONE = 'Asia/Kolkata';
+    const USER_DEFAULT_TIMEZONE = 'Asia/Dubai';
     const LIVE_ORDER_TRIPS_FIRESTORE_COLLECTION = "live_orders";
     const ACCESS_LEVEL_SYSTEM = "system";
     const ACCESS_LEVEL_USER = "custom";

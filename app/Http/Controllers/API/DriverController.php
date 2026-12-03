@@ -231,7 +231,7 @@ class DriverController extends Controller
             if (isset($trip)) {
                 $isNextStepMapView = false;
                 $mapViewType = null;
-                $currentTime = Carbon::now() -> addHours(5) -> addMinutes(30);
+                $currentTime = \App\Helpers\ScheduleClock::now();
                 $currentTimeNextStatus = $currentTime -> copy() -> addMinute();
                 switch ($request -> status) {
                     case ConstantHelper::BATCHING:
@@ -770,7 +770,7 @@ class DriverController extends Controller
               if (isset($trip)) {
                   $isNextStepMapView = false;
                   $mapViewType = null;
-                  $currentTime = Carbon::now() -> addHours(5) -> addMinutes(30);
+                  $currentTime = \App\Helpers\ScheduleClock::now();
                   $currentTimeNextStatus = $currentTime -> copy() -> addMinute();
                   switch ($request -> status) {
                       case ConstantHelper::BATCHING:
