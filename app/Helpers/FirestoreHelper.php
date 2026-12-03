@@ -19,7 +19,7 @@ class FirestoreHelper
     //Notifications setup for live order
     public function createBulkDocuments(Collection $documents)
     {
-        $collection = $this->firestore->database()->collection(ConstantHelper::LIVE_ORDER_TRIPS_FIRESTORE_COLLECTION);
+        $collection = $this->firestore->database()->collection(\App\Support\FirestoreCollections::liveOrders());
 
         $oldDocuments = $collection->documents();
         foreach ($oldDocuments as $document) {

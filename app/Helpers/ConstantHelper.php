@@ -231,15 +231,15 @@ class ConstantHelper
     const TRIP_REJECT_IMG_COLLECTION = 'trip_reject_images';
     const CHAT_USER_COLORS = ['#BFB5FF', '#FCDD8C', '#FFBCD6'];
 
-    const DRIVER_LOCATIONS_FIRESTORE_COLLECTION = "driver_locations";
+    const DRIVER_LOCATIONS_FIRESTORE_COLLECTION = "af_driver_locations";
     const DRIVER_LOCATIONS_FIRESTORE_DOCUMENT = "orderId_";
     const DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION = "drivers";
     const USER_DEFAULT_TIMEZONE = 'Asia/Dubai';
-    const LIVE_ORDER_TRIPS_FIRESTORE_COLLECTION = "live_orders";
+    const LIVE_ORDER_TRIPS_FIRESTORE_COLLECTION = "af_live_orders";
     const ACCESS_LEVEL_SYSTEM = "system";
     const ACCESS_LEVEL_USER = "custom";
     const ROLE_ACCESS_LEVELS = [self::ACCESS_LEVEL_SYSTEM, self::ACCESS_LEVEL_USER];
-    const TRACK_ORDER_FIREBASE_COLLECTION = "driver_locations";
+    const TRACK_ORDER_FIREBASE_COLLECTION = "af_driver_locations";
     const TRACK_ORDER_FIREBASE_DOCUMENT = "orderId_";
     const MOBILE_BOTTOM_BAR_HOME = "home";
     const MOBILE_BOTTOM_BAR_CHAT = "chat";

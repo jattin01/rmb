@@ -13,6 +13,10 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         // $schedule->command('inspire')->hourly();
+
+        // Wialon GPS: the vehicle list, and the positions of the vehicles on live trips.
+        $schedule->command('wialon:sync')->cron('*/' . max(1, (int) config('wialon.sync_minutes', 15)) . ' * * * *')->withoutOverlapping();
+        $schedule->command('wialon:positions')->everyThirtySeconds()->withoutOverlapping();
     }
 
     /**

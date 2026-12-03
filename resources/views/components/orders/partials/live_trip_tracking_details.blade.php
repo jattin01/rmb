@@ -376,7 +376,7 @@ aria-labelledby="exampleModalLabel" aria-hidden="true">
 
     function startRealtimeTracking() {
         // Step 5: Fetch Data in Real-Time
-        unsubscribe = myFirebaseDb.collection("driver_locations").doc("orderId_" + "{{$trip->order-> id}}").collection('drivers').onSnapshot((doc) => {
+        unsubscribe = myFirebaseDb.collection("{{ \App\Support\FirestoreCollections::driverLocations() }}").doc("orderId_" + "{{$trip->order-> id}}").collection('drivers').onSnapshot((doc) => {
         // console.log('sd');
 
 

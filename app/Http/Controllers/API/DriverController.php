@@ -269,7 +269,7 @@ class DriverController extends Controller
                         $firestoreCollectionData['current_activity'] = ConstantHelper::ON_SITE_TRAVEL;
                         $firestoreCollectionData['is_show_on_map'] = true;
                         $firestore = new FirestoreHelper();
-                        $firestore -> createOrUpdateDriverLocations($firestoreCollectionData, $liveOrder, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id);
+                        $firestore -> createOrUpdateDriverLocations($firestoreCollectionData, $liveOrder, \App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id);
                         // LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_qc_start, $trip -> actual_qc_end, $trip);
                         // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' On Site Travel has been started', 'Order Trip Update');
 
@@ -286,7 +286,7 @@ class DriverController extends Controller
                         $trip -> actual_travel_time = Carbon::parse($trip -> actual_travel_start) -> diffInMinutes($currentTime);
                         $trip -> actual_insp_start = $currentTimeNextStatus;
                         $firestore = new FirestoreHelper();
-                        $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::ON_SITE_INSP, false);
+                        $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::ON_SITE_INSP, false);
                         // LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_travel_start, $trip -> actual_travel_end, $trip);
                         // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' On Site Inspection has been started', 'Order Trip Update');
 
@@ -305,7 +305,7 @@ class DriverController extends Controller
                         $trip -> actual_delivery_start = $currentTimeNextStatus;
                         $trip -> actual_deviation = ($currentTimeNextStatus) -> diffInMinutes(Carbon::parse($trip -> planned_pouring_start));
                         $firestore = new FirestoreHelper();
-                        $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::POURING, false);
+                        $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::POURING, false);
                         // LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_insp_start, $trip -> actual_insp_end, $trip);
                         // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' Pouring has been started', 'Order Delivery Started');
                         break;
@@ -315,7 +315,7 @@ class DriverController extends Controller
                         $trip -> actual_pouring_time = Carbon::parse($trip -> actual_pouring_start) -> diffInMinutes($currentTime);
                         $trip -> actual_cleaning_start = $currentTimeNextStatus;
                         $firestore = new FirestoreHelper();
-                        $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::CLEAN_ON_SITE, false);
+                        $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::CLEAN_ON_SITE, false);
                         // LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_pouring_start, $trip -> actual_pouring_end, $trip);
                         // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' Pouring has been completed', 'Order Delivered');
                         break;
@@ -327,17 +327,17 @@ class DriverController extends Controller
                         $isNextStepMapView = true;
                         $mapViewType = ConstantHelper::RETURN;
                         $firestore = new FirestoreHelper();
-                        $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::RETURN, false);
+                        $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::RETURN, false);
                         break;
 
                     case ConstantHelper::RETURN:
                         $trip -> actual_return_end = $currentTime;
                         $trip -> actual_return_time = Carbon::parse($trip -> actual_return_start) -> diffInMinutes($currentTime);
                         // $firestore = new FirestoreHelper();
-                        // $firestore -> updateHasReturnedTripTruck(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT, $trip -> id);
+                        // $firestore -> updateHasReturnedTripTruck(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT, $trip -> id);
                         $mapViewType = "End";
                         $firestore = new FirestoreHelper();
-                        $firestore -> removeDriver(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id);
+                        $firestore -> removeDriver(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id);
                         break;
 
                     default:
@@ -807,7 +807,7 @@ class DriverController extends Controller
                           $firestoreCollectionData['current_activity'] = ConstantHelper::ON_SITE_TRAVEL;
                           $firestoreCollectionData['is_show_on_map'] = true;
                           $firestore = new FirestoreHelper();
-                          $firestore -> createOrUpdateDriverLocations($firestoreCollectionData, $liveOrder, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id);
+                          $firestore -> createOrUpdateDriverLocations($firestoreCollectionData, $liveOrder, \App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id);
                         //   LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_qc_start, $trip -> actual_qc_end, $trip);
                           // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' On Site Travel has been started', 'Order Trip Update');
                           break;
@@ -817,7 +817,7 @@ class DriverController extends Controller
                           $trip -> actual_travel_time = Carbon::parse($trip -> actual_travel_start) -> diffInMinutes($currentTime);
                           $trip -> actual_insp_start = $currentTimeNextStatus;
                           $firestore = new FirestoreHelper();
-                          $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::ON_SITE_INSP, false);
+                          $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::ON_SITE_INSP, false);
                         //   LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_travel_start, $trip -> actual_travel_end, $trip);
                           // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' On Site Inspection has been started', 'Order Trip Update');
                           break;
@@ -829,7 +829,7 @@ class DriverController extends Controller
                           $trip -> actual_delivery_start = $currentTimeNextStatus;
                           $trip -> actual_deviation = ($currentTimeNextStatus) -> diffInMinutes(Carbon::parse($trip -> planned_pouring_start));
                           $firestore = new FirestoreHelper();
-                          $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::POURING, false);
+                          $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::POURING, false);
                         //   LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_insp_start, $trip -> actual_insp_end, $trip);
                           // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' Pouring has been started', 'Order Delivery Started');
                           break;
@@ -839,7 +839,7 @@ class DriverController extends Controller
                           $trip -> actual_pouring_time = Carbon::parse($trip -> actual_pouring_start) -> diffInMinutes($currentTime);
                           $trip -> actual_cleaning_start = $currentTimeNextStatus;
                           $firestore = new FirestoreHelper();
-                          $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::CLEAN_ON_SITE, false);
+                          $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::CLEAN_ON_SITE, false);
                         //   LiveScheduleHelper::updateTripOnDriverUpdate($request -> status, $trip -> actual_pouring_start, $trip -> actual_pouring_end, $trip);
                           // NotificationHelper::sendToCustomers($trip ?-> order -> customer_id, $trip ?-> order ?-> project_id, 'Order No - ' . $trip ?-> order ?-> order_no . ', Trip - ' . $trip -> trip . ' Pouring has been completed', 'Order Delivered');
                           break;
@@ -851,17 +851,17 @@ class DriverController extends Controller
                           $isNextStepMapView = true;
                           $mapViewType = ConstantHelper::RETURN;
                           $firestore = new FirestoreHelper();
-                          $firestore -> updateCurrentActivity(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::RETURN, false);
+                          $firestore -> updateCurrentActivity(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id, ConstantHelper::RETURN, false);
                           break;
 
                       case ConstantHelper::RETURN:
                           $trip -> actual_return_end = $currentTime;
                           $trip -> actual_return_time = Carbon::parse($trip -> actual_return_start) -> diffInMinutes($currentTime);
                           // $firestore = new FirestoreHelper();
-                          // $firestore -> updateHasReturnedTripTruck(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT, $trip -> id);
+                          // $firestore -> updateHasReturnedTripTruck(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT, $trip -> id);
                           $mapViewType = "End";
                           $firestore = new FirestoreHelper();
-                          $firestore -> removeDriver(ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_COLLECTION, ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id);
+                          $firestore -> removeDriver(\App\Support\FirestoreCollections::driverLocations(), ConstantHelper::DRIVER_LOCATIONS_FIRESTORE_DOCUMENT . $trip -> order_id, ConstantHelper::DRIVER_LOCATIONS_DRIVER_FIRESTORE_COLLECTION, $trip -> driver_id);
                           break;
 
                       default:

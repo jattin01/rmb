@@ -1,0 +1,41 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Wialon GPS (read-only)
+|--------------------------------------------------------------------------
+| Each company saves its own Wialon token (wialon_settings). The Optimizer only
+| reads from Wialon: the vehicle list and positions. It never writes vehicles,
+| drivers or geofences there.
+|
+| A Wialon unit is linked to a mixer / pump by NAME only ("TM 188" = "TM-188" =
+| "TM-0188"). A missing, duplicate or changed name is flagged, never guessed.
+*/
+
+return [
+
+    'host' => env('WIALON_HOST', 'https://hst-api.wialon.com'),
+
+    'timeout' => (int) env('WIALON_TIMEOUT', 60),
+
+    // How often the scheduler re-reads the vehicle list (minutes).
+    'sync_minutes' => (int) env('WIALON_SYNC_MINUTES', 15),
+
+    // A trip's vehicle is followed from this long before its planned loading until it is back.
+    'follow_lead_minutes' => (int) env('WIALON_FOLLOW_LEAD_MINUTES', 120),
+
+    // Also publish each new truck position to Firestore for the live screens (needs the Firebase credentials).
+    'firestore' => (bool) env('WIALON_FIRESTORE', true),
+
+    // A reported position more than this far ahead of the company clock is a device clock error.
+    'future_tolerance_minutes' => (int) env('WIALON_FUTURE_TOLERANCE_MINUTES', 5),
+
+    // Unit-name codes and what they are, for a company that has not chosen yet.
+    'default_codes' => [
+        'TM'   => 'mixer',   // company truck mixers
+        'HRT'  => 'mixer',   // hired truck mixers
+        'CP'   => 'pump',    // company concrete pumps
+        'HRCP' => 'pump',    // hired concrete pump
+        'HCP'  => 'pump',
+    ],
+];

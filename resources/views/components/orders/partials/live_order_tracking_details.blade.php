@@ -290,7 +290,7 @@
 
     function startRealtimeTracking() {
         // Step 5: Fetch Data in Real-Time
-        unsubscribe = myFirebaseDb.collection("driver_locations").doc("orderId_" + "{{$orderDetail -> id}}").collection('drivers').onSnapshot((doc) => {
+        unsubscribe = myFirebaseDb.collection("{{ \App\Support\FirestoreCollections::driverLocations() }}").doc("orderId_" + "{{$orderDetail -> id}}").collection('drivers').onSnapshot((doc) => {
             if (true) {
                 let data = doc;
                 let index = -1;

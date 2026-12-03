@@ -115,13 +115,13 @@
         requestNotificationPermission();
 
         // Fetch existing messages on page load and set up real-time listener
-        myFirebaseDb.collection("live_orders").get().then((querySnapshot) => {
+        myFirebaseDb.collection("{{ \App\Support\FirestoreCollections::liveOrders() }}").get().then((querySnapshot) => {
             console.log("First time render");
 			setLiveOrders(querySnapshot);
         });
 
         // Real-time listener for new messages
-        myFirebaseDb.collection("live_orders").onSnapshot((snapshot) => {
+        myFirebaseDb.collection("{{ \App\Support\FirestoreCollections::liveOrders() }}").onSnapshot((snapshot) => {
             console.log("Real time render");
             setLiveOrders(snapshot);
         });
@@ -195,7 +195,7 @@
                 const now = new Date();
                 if (now.getTime() >= tripStartTime.getTime())
                 {
-                    myFirebaseDb.collection("live_orders").doc(liveTripData.docId).update({
+                    myFirebaseDb.collection("{{ \App\Support\FirestoreCollections::liveOrders() }}").doc(liveTripData.docId).update({
                         has_notified : true
                     });
                     showAlert(liveTripData);

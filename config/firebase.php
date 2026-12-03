@@ -11,6 +11,13 @@ return [
 
     'default' => env('FIREBASE_PROJECT', 'app'),
 
+    // Collections the live map is written to (App\Support\FirestoreCollections). Never the plain driver_locations / live_orders:
+    // the client's project holds another team's data there.
+    'collections' => [
+        'driver_locations' => env('FIRESTORE_DRIVER_LOCATIONS_COLLECTION', 'af_driver_locations'),
+        'live_orders'      => env('FIRESTORE_LIVE_ORDERS_COLLECTION', 'af_live_orders'),
+    ],
+
     /*
      * ------------------------------------------------------------------------
      * Firebase project configurations
