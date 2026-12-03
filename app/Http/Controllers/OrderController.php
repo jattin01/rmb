@@ -1530,6 +1530,9 @@ class OrderController extends Controller
 
             DB::commit();
 
+            // The published orders are live straight away (an order that is running is kept as it is).
+            $this->makeLive((int) $request->group_company_id, (string) $request->schedule_date);
+
             return redirect()->route(
                 RouteConstantHelper::HOME,
                 ['group_company_id' => $request->group_company_id]
@@ -1552,6 +1555,19 @@ class OrderController extends Controller
     }
 
 
+
+    /**
+     * Builds the live schedule from the orders just published. It must never fail the publish itself:
+     * a problem is logged and the live schedule can be generated again.
+     */
+    private function makeLive(int $companyId, string $scheduleDate): void
+    {
+        try {
+            OrderScheduleHelper::generateLiveSchedule($companyId, $scheduleDate);
+        } catch (\Throwable $e) {
+            logger()->error('Live schedule not built after publish', ['company' => $companyId, 'date' => $scheduleDate, 'error' => $e->getMessage()]);
+        }
+    }
 
     public function publishOrdersV2(Request $request)
     {

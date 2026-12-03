@@ -111,4 +111,32 @@ class LiveScheduleRebuildTest extends TestCase
         $this->assertEmpty(array_intersect($idleBefore, $now), 'orders that have not started take the latest plan');
         $this->assertCount(count($runningBefore) + count($idleBefore), $now);
     }
+
+    public function test_publishing_builds_the_live_schedule(): void
+    {
+        $ids = $this->publishedOrderIds();
+        // One published order that is not live (yet): the state right after a publish.
+        $live = LiveOrder::with('schedule', 'pump_schedule')->whereIn('og_order_id', $ids)->first();
+        $this->assertNotNull($live);
+        foreach ($live->schedule as $trip) {
+            $trip->reports()->delete();
+            $trip->rejections()->delete();
+            $trip->delete();
+        }
+        foreach ($live->pump_schedule as $pump) {
+            $pump->delete();
+        }
+        $live->delete();
+        $this->assertNull(LiveOrder::where('og_order_id', $live->og_order_id)->first());
+
+        // The publish calls this (a failure in it is logged, never thrown).
+        $controller = app(\App\Http\Controllers\OrderController::class);
+        $method = new \ReflectionMethod($controller, 'makeLive');
+        $method->setAccessible(true);
+        $method->invoke($controller, $this->company, $this->date);
+
+        $built = LiveOrder::where('og_order_id', $live->og_order_id)->first();
+        $this->assertNotNull($built, 'the published order is live');
+        $this->assertGreaterThan(0, LiveOrderSchedule::where('order_id', $built->id)->count());
+    }
 }
