@@ -38,6 +38,17 @@ Artisan::command('wialon:sync {--company= : Only this company id}', function () 
     }
 })->purpose('Read the Wialon vehicle list and link units to mixers and pumps by name');
 
+Artisan::command('wialon:forward {--company= : Only this company id}', function () {
+    $rows = \App\Models\WialonSetting::where('stage_forward', true)->when($this->option('company'), fn ($q, $id) => $q->where('group_company_id', $id))->get();
+    foreach ($rows as $settings) {
+        $n = app(\App\Services\Stages\StageForwarder::class)->run($settings);
+        $this->line("Company {$settings->group_company_id}: {$n} stage(s) moved on by themselves.");
+    }
+    if ($rows->isEmpty()) {
+        $this->info('No company moves stages on by itself.');
+    }
+})->purpose('Move on the stages nobody updated, for the companies that chose it');
+
 Artisan::command('wialon:positions {--company= : Only this company id}', function () {
     $rows = \App\Models\WialonSetting::where('enabled', true)->when($this->option('company'), fn ($q, $id) => $q->where('group_company_id', $id))->get();
     foreach ($rows as $settings) {

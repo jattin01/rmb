@@ -17,6 +17,8 @@ class Kernel extends ConsoleKernel
         // Wialon GPS: the vehicle list, and the positions of the vehicles on live trips.
         $schedule->command('wialon:sync')->cron('*/' . max(1, (int) config('wialon.sync_minutes', 15)) . ' * * * *')->withoutOverlapping();
         $schedule->command('wialon:positions')->everyThirtySeconds()->withoutOverlapping();
+        // Stages nobody updated move on by themselves, for the companies that chose it (Settings > GPS (Wialon)).
+        $schedule->command('wialon:forward')->everyThirtySeconds()->withoutOverlapping();
     }
 
     /**

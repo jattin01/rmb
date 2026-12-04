@@ -89,6 +89,9 @@ class WialonSettingController extends Controller
             'silent_minutes' => ['required', 'integer', 'min:1', 'max:120'],
             'plant_radius_m' => ['nullable', 'integer', 'min:20', 'max:5000'],
             'site_radius_m'  => ['nullable', 'integer', 'min:20', 'max:5000'],
+            'tolerance'      => ['nullable', 'array'],
+            'tolerance.*'    => ['nullable', 'integer', 'min:0', 'max:600'],
+            'forecast_auto'  => ['nullable', 'in:plan,count'],
             'codes'          => ['nullable', 'array'],
             'codes.*'        => ['nullable', 'in:mixer,pump,ignore'],
         ]);
@@ -104,6 +107,9 @@ class WialonSettingController extends Controller
             'auto_stages'    => $request->boolean('auto_stages'),
             'plant_radius_m' => $data['plant_radius_m'] ?? null,
             'site_radius_m'  => $data['site_radius_m'] ?? null,
+            'stage_forward'  => $request->boolean('stage_forward'),
+            'stage_tolerance' => collect($data['tolerance'] ?? [])->filter(fn ($v, $k) => $v !== null && $v !== '' && in_array($k, \App\Services\Stages\TripStages::STAGES, true))->map(fn ($v) => (int) $v)->all() ?: null,
+            'forecast_auto'  => $data['forecast_auto'] ?? 'plan',
             'codes'          => $codes ?: null,
         ]);
         if (filled($data['token'] ?? null)) {

@@ -17,6 +17,8 @@ class WialonSetting extends Model
         'token'          => 'encrypted',
         'enabled'        => 'boolean',
         'auto_stages'    => 'boolean',
+        'stage_forward'  => 'boolean',
+        'stage_tolerance' => 'array',
         'codes'          => 'array',
         'last_sync_ok'   => 'boolean',
         'last_sync_at'   => 'datetime',

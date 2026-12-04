@@ -152,6 +152,39 @@
                         </div>
                     </div>
 
+                    {{-- Stages nobody updates --}}
+                    <div class="batching-plantaddbox wl-card">
+                        <div class="wl-inner">
+                            <div class="wl-head">
+                                <p class="wl-title">Stages that are not updated</p>
+                                <p class="wl-sub">What happens when neither GPS nor Dispatch updates a stage. The stage that moved on by itself shows "Auto" as its source, and a stage already recorded is never changed.</p>
+                            </div>
+                            <div class="wl-grid">
+                                <div class="wl-full">
+                                    <label class="wl-toggle">
+                                        <input type="checkbox" id="stageForward" name="stage_forward" value="1" @checked(old('stage_forward', $settings->stage_forward))>
+                                        <div><b>Move a stage on by itself</b><span>Off: a stage waits until GPS or Dispatch updates it. On: it ends after its planned time plus the tolerance below.</span></div>
+                                    </label>
+                                </div>
+                                @php($tol = (array) $settings->stage_tolerance)
+                                @foreach (['loading' => 'Loading', 'qc' => 'Plant QC', 'travel' => 'Outbound travel', 'insp' => 'Site QC (inspection)', 'pouring' => 'Pouring', 'cleaning' => 'Cleaning', 'return' => 'Return'] as $key => $label)
+                                    <div class="wl-field">
+                                        <label class="plant-label">{{ $label }}: tolerance (minutes)</label>
+                                        <input type="number" name="tolerance[{{ $key }}]" min="0" max="600" class="form-control" value="{{ old('tolerance.' . $key, $tol[$key] ?? '') }}" placeholder="Never">
+                                    </div>
+                                @endforeach
+                                <div class="wl-full">
+                                    <span class="wl-hint" style="margin: -.5rem 0 .25rem;">Leave a stage empty and it never moves on by itself.</span>
+                                    <label class="plant-label">In the forecast, a stage that moved on by itself counts</label>
+                                    <select name="forecast_auto" class="form-control new-select">
+                                        <option value="plan" @selected(old('forecast_auto', $settings->forecast_auto ?: 'plan') === 'plan')>With its planned time, until the real update arrives</option>
+                                        <option value="count" @selected(old('forecast_auto', $settings->forecast_auto) === 'count')>As the real time</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Unit name codes --}}
                     <div class="batching-plantaddbox wl-card">
                         <div class="wl-inner">

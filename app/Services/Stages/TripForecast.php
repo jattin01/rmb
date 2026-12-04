@@ -6,6 +6,8 @@ use App\Helpers\ConstantHelper;
 use App\Helpers\ScheduleClock;
 use App\Models\LiveForecastDecision;
 use App\Models\LiveOrder;
+use App\Models\LiveTripStageEvent;
+use App\Models\WialonSetting;
 use App\Models\LiveOrderPumpSchedule;
 use App\Models\LiveOrderSchedule;
 use App\Services\Wialon\VehicleSync;
@@ -33,6 +35,8 @@ class TripForecast
         // With a pump the trucks pour one after the other: a truck cannot start pouring before the one before it has finished.
         $sequential = LiveOrderPumpSchedule::where('order_id', $order->id)->where('status', ConstantHelper::ACTIVE)->exists();
         $pourFree = null;
+        // A stage that moved on by itself: by default the forecast keeps its planned time until the real update arrives.
+        $keepPlan = (WialonSetting::forCompany((int) $order->group_company_id)?->forecast_auto ?: 'plan') === 'plan';
 
         $rows = [];
         $lost = [];
@@ -40,7 +44,7 @@ class TripForecast
         $forecastFinish = null;
         $started = false;
         foreach ($trips as $trip) {
-            $f = $this->trip($trip, $now, $sequential ? $pourFree : null);
+            $f = $this->trip($trip, $now, $sequential ? $pourFree : null, $keepPlan);
             $pourFree = $f['forecastPouringEnd']->copy()->addMinute();
             $started = $started || $f['started'];
             foreach ($f['overruns'] as $stage => $minutes) {
@@ -90,8 +94,10 @@ class TripForecast
     }
 
     /** @return array<string, mixed> */
-    public function trip(LiveOrderSchedule $trip, Carbon $now, ?Carbon $pourFreeAt = null): array
+    public function trip(LiveOrderSchedule $trip, Carbon $now, ?Carbon $pourFreeAt = null, bool $keepPlanForAuto = true): array
     {
+        $auto = $keepPlanForAuto ? LiveTripStageEvent::where('trip_type', 'truck')->where('trip_id', $trip->id)->where('kind', 'end')->where('applied', true)
+            ->where('source', LiveTripStageEvent::AUTO)->pluck('stage')->all() : [];
         $stages = TripStages::stagesOf($trip);
         $current = TripStages::current($trip);
         $overruns = [];
@@ -103,7 +109,10 @@ class TripForecast
             $planned = $this->plannedMinutes($trip, $s);
             $aStart = $trip->{"actual_{$s}_start"} ? Carbon::parse($trip->{"actual_{$s}_start"}) : null;
             $aEnd = $trip->{"actual_{$s}_end"} ? Carbon::parse($trip->{"actual_{$s}_end"}) : null;
-            if ($aEnd) {
+            if ($aEnd && in_array($s, $auto, true)) {
+                // It moved on by itself, nobody confirmed it: keep its planned time.
+                $timeline[$s] = [$aStart, $aStart->copy()->addMinutes($planned)];
+            } elseif ($aEnd) {
                 $timeline[$s] = [$aStart, $aEnd];
                 if (($actual = $aStart->diffInMinutes($aEnd)) > $planned) {
                     $overruns[$s] = $actual - $planned;
