@@ -96,6 +96,27 @@
                                 </div>
 
                                 <div class="wl-section">
+                                    <p class="wl-title">Stages from GPS</p>
+                                    <p class="wl-sub">When on, a truck's stage changes by itself: Plant QC ends and On the way starts when it leaves the plant, Site QC starts when it reaches the site, Return starts when it leaves the site, and the trip ends when it is back at the plant. Inspection and pouring are always entered by Dispatch. A stage already recorded is never changed by GPS.</p>
+                                    <div class="wl-row">
+                                        <div class="custom-control custom-checkbox">
+                                            <input type="checkbox" class="custom-control-input" id="autoStages" name="auto_stages" value="1" @checked(old('auto_stages', $settings->auto_stages))>
+                                            <label class="custom-control-label" for="autoStages">Change stages from the GPS position</label>
+                                        </div>
+                                    </div>
+                                    <div class="wl-row">
+                                        <label class="plant-label">Default plant radius (metres)</label>
+                                        <input type="number" name="plant_radius_m" min="20" max="5000" class="form-control" style="max-width: 160px;" value="{{ old('plant_radius_m', $settings->plant_radius_m) }}" placeholder="{{ config('wialon.stages.plant_radius_m') }}">
+                                        <span class="wl-hint">Used for a plant with no radius of its own. Each plant can have its own radius in Settings &gt; Company locations.</span>
+                                    </div>
+                                    <div class="wl-row">
+                                        <label class="plant-label">Default site radius (metres)</label>
+                                        <input type="number" name="site_radius_m" min="20" max="5000" class="form-control" style="max-width: 160px;" value="{{ old('site_radius_m', $settings->site_radius_m) }}" placeholder="{{ config('wialon.stages.site_radius_m') }}">
+                                        <span class="wl-hint">Used for a project site with no radius of its own. Each site can have its own radius on its project page.</span>
+                                    </div>
+                                </div>
+
+                                <div class="wl-section">
                                     <p class="wl-title">Unit name codes</p>
                                     <p class="wl-sub">What each code at the start of a Wialon unit name is. Units with an ignored code are not linked.</p>
                                     <table class="table wl-codes">

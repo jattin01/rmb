@@ -485,7 +485,7 @@
             return '<tr>'
                 + '<td><strong>' + otEscape(t.truck) + '</strong>' + (t.driver ? '<div class="text-muted small">' + otEscape(t.driver) + '</div>' : '') + '</td>'
                 + '<td>' + t.trip + ' <span class="text-muted small">of ' + t.trips + '</span></td>'
-                + '<td>' + otEscape(t.stage || 'Not started') + '</td>'
+                + '<td>' + otEscape(t.stage || 'Not started') + (t.stageSource ? ' <span class="text-muted small">· ' + otEscape(({gps: 'GPS', admin: 'Dispatch', auto: 'Auto', driver: 'Driver'})[t.stageSource] || t.stageSource) + '</span>' : '') + '</td>'
                 + '<td><span style="color:' + state[1] + '; font-weight: 600;">' + state[0] + '</span></td>'
                 + '<td>' + (t.speedKmh !== null ? t.speedKmh + ' km/h' : '-') + '</td>'
                 + '<td>' + (t.recordedAt ? (t.ageSeconds > 86400 ? t.recordedAt.slice(0, 10) : t.recordedAt.slice(11, 19)) + '<div class="text-muted small">' + otAgo(t.ageSeconds) + '</div>' : '-') + '</td>'

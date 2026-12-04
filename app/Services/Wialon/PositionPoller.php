@@ -11,6 +11,7 @@ use App\Models\Pump;
 use App\Models\TransitMixer;
 use App\Models\WialonSetting;
 use App\Models\WialonUnit;
+use App\Services\Stages\StageDetector;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -28,16 +29,16 @@ use Illuminate\Support\Collection;
  */
 class PositionPoller
 {
-    public function __construct(private LocationSink $sink) {}
+    public function __construct(private LocationSink $sink, private ?StageDetector $detector = null) {}
 
-    /** @return array{units:int, trips:int, points:int} */
+    /** @return array{units:int, trips:int, points:int, stages:int} */
     public function run(WialonSetting $settings, ?array $positions = null): array
     {
         $companyId = (int) $settings->group_company_id;
         $positions ??= WialonClient::for($settings)->positions();
         $now = ScheduleClock::now();
         $limit = $now->copy()->addMinutes((int) config('wialon.future_tolerance_minutes', 5));
-        $out = ['units' => $this->keepUnitPositions($companyId, $positions, $limit), 'trips' => 0, 'points' => 0];
+        $out = ['units' => $this->keepUnitPositions($companyId, $positions, $limit), 'trips' => 0, 'points' => 0, 'stages' => 0];
         $units = WialonUnit::forCompany($companyId)->whereNull('removed_at')->whereNotNull('vehicle_id')->get(['wialon_id', 'vehicle_type', 'vehicle_id']);
         $unitOf = fn (string $kind, int $vehicleId) => $units->first(fn ($u) => $u->vehicle_type === $kind && (int) $u->vehicle_id === $vehicleId);
 
@@ -71,6 +72,15 @@ class PositionPoller
             if ($seenVehicle[$vehicleKey]) {
                 $fresh[] = ['kind' => $f['kind'], 'trip' => $f['trip'], 'vehicle' => $f['vehicle'], 'lat' => $pos['lat'], 'lng' => $pos['lng'],
                     'speed' => $pos['speed'], 'course' => $pos['course'] ?? null, 'at' => $at, 'ts' => (int) $pos['t']];
+            }
+        }
+        // Stages that change by themselves from the new positions, before the live screens are told the stage.
+        if ($settings->auto_stages) {
+            $detector = $this->detector ??= app(StageDetector::class);
+            foreach ($fresh as $f) {
+                if ($f['kind'] === 'mixer') {
+                    $out['stages'] += count($detector->check($f['trip'], $f['vehicle'], $settings));
+                }
             }
         }
         if ($fresh) {

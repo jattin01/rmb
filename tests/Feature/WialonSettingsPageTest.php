@@ -82,6 +82,26 @@ class WialonSettingsPageTest extends TestCase
         $this->assertFalse(WialonSetting::forCompany($this->company)->enabled);
     }
 
+    public function test_the_stages_from_gps_switch_and_the_default_radii_are_saved(): void
+    {
+        $base = ['group_company_id' => $this->company, 'token' => 'tok', 'silent_minutes' => 5];
+        $this->actingAs($this->admin)->put(route('settings.wialon.update'), $base + ['auto_stages' => 1, 'plant_radius_m' => 350, 'site_radius_m' => 150])->assertRedirect();
+        $s = WialonSetting::forCompany($this->company);
+        $this->assertTrue($s->auto_stages);
+        $this->assertSame(350, (int) $s->plant_radius_m);
+        $this->assertSame(150, (int) $s->site_radius_m);
+        $this->actingAs($this->admin)->get(route('settings.wialon', ['group_company_id' => $this->company]))->assertOk()->assertSee('Change stages from the GPS position');
+
+        // Off, and a radius left empty means "use the default".
+        $this->actingAs($this->admin)->put(route('settings.wialon.update'), $base + ['plant_radius_m' => '', 'site_radius_m' => ''])->assertRedirect();
+        $s = WialonSetting::forCompany($this->company);
+        $this->assertFalse($s->auto_stages);
+        $this->assertNull($s->plant_radius_m);
+
+        // A radius that is too small is refused.
+        $this->actingAs($this->admin)->put(route('settings.wialon.update'), $base + ['plant_radius_m' => 5])->assertSessionHasErrors('plant_radius_m');
+    }
+
     public function test_connection_test_and_reading_the_vehicles(): void
     {
         [$a, $b] = $this->mixers(2);

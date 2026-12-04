@@ -217,6 +217,11 @@
                                 <textarea class="form-control user-profileinput" id="address" name="site_address" placeholder="Enter"
                                     rows="2"></textarea>
                             </div>
+                            <div class="profileinput-box position-relative mt-4">
+                                <label class="selext-label">Site radius (metres)</label>
+                                <input type="number" name="radius_m" min="20" max="5000" class="form-control user-profileinput"
+                                    placeholder="Default">
+                            </div>
                             <label style = "margin-top : 1rem; margin-bottom : 1rem;">Preferred Service Location</label>
                             <div class="profileinput-box form-group position-relative">
                                 <label class="selext-label">Company</label>
@@ -290,6 +295,7 @@
                         $('select[name="company_location_id"]').val(response?.company_location_id);
                         $('select[name="group_company_id"]').val(response?.service_group_company_id);
                         $('textarea[name="site_address"]').val(response?.address);
+                        $('input[name="radius_m"]').val(response?.radius_m);
                         $('input[name="latitude"]').val(response?.latitude);
                         $('input[name="longitude"]').val(response?.longitude);
                         html = `<label class="switch">

@@ -16,6 +16,7 @@ class WialonSetting extends Model
     protected $casts = [
         'token'          => 'encrypted',
         'enabled'        => 'boolean',
+        'auto_stages'    => 'boolean',
         'codes'          => 'array',
         'last_sync_ok'   => 'boolean',
         'last_sync_at'   => 'datetime',

@@ -30,6 +30,16 @@ return [
     // A reported position more than this far ahead of the company clock is a device clock error.
     'future_tolerance_minutes' => (int) env('WIALON_FUTURE_TOLERANCE_MINUTES', 5),
 
+    // Stages that change from the GPS position (a company switches it on in Settings > GPS (Wialon)).
+    // Radius around a plant / project site when the place has none of its own (same values as the Cash Order app).
+    'stages' => [
+        'plant_radius_m' => (int) env('WIALON_STAGES_PLANT_M', 300),
+        'site_radius_m'  => (int) env('WIALON_STAGES_SITE_M', 200),
+        // A truck is inside / outside a place when its last this-many positions agree.
+        'points'         => (int) env('WIALON_STAGES_POINTS', 2),
+    ],
+
+
     // Unit-name codes and what they are, for a company that has not chosen yet.
     'default_codes' => [
         'TM'   => 'mixer',   // company truck mixers

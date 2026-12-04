@@ -87,6 +87,8 @@ class WialonSettingController extends Controller
             'token'          => ['nullable', 'string', 'max:255'],
             'host'           => ['nullable', 'url', 'max:255'],
             'silent_minutes' => ['required', 'integer', 'min:1', 'max:120'],
+            'plant_radius_m' => ['nullable', 'integer', 'min:20', 'max:5000'],
+            'site_radius_m'  => ['nullable', 'integer', 'min:20', 'max:5000'],
             'codes'          => ['nullable', 'array'],
             'codes.*'        => ['nullable', 'in:mixer,pump,ignore'],
         ]);
@@ -99,6 +101,9 @@ class WialonSettingController extends Controller
             'host'           => $data['host'] ?? null,
             'enabled'        => $request->boolean('enabled'),
             'silent_minutes' => (int) $data['silent_minutes'],
+            'auto_stages'    => $request->boolean('auto_stages'),
+            'plant_radius_m' => $data['plant_radius_m'] ?? null,
+            'site_radius_m'  => $data['site_radius_m'] ?? null,
             'codes'          => $codes ?: null,
         ]);
         if (filled($data['token'] ?? null)) {

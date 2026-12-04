@@ -6,6 +6,8 @@ use App\Helpers\ConstantHelper;
 use App\Helpers\ScheduleClock;
 use App\Models\LiveOrder;
 use App\Models\LiveOrderSchedule;
+use App\Models\LiveTripStageEvent;
+use App\Services\Stages\TripStages;
 use App\Models\TransitMixer;
 use App\Models\WialonSetting;
 use App\Models\WialonUnit;
@@ -44,7 +46,7 @@ class OrderTracking
             $row = [
                 'tripId' => (int) $trip->id, 'trip' => (int) $trip->trip, 'trips' => $truckTrips->count(),
                 'truck' => (string) $trip->transit_mixer, 'driver' => $trip->driver_details?->name,
-                'stage' => FirestoreLocationSink::activity($trip),
+                'stage' => FirestoreLocationSink::activity($trip), 'stageSource' => $this->stageSource($trip),
                 'state' => 'no_truck', 'lat' => null, 'lng' => null, 'speedKmh' => null, 'recordedAt' => null, 'ageSeconds' => null,
             ];
             if ($vehicle && ! $unit) {
@@ -66,6 +68,14 @@ class OrderTracking
             'order' => ['id' => (int) $order->id, 'orderNo' => $order->order_no],
             'serverTime' => $now->format('Y-m-d H:i:s'), 'silentMinutes' => $silent, 'trucks' => $rows,
         ];
+    }
+
+    /** Where the update that started the trip's latest stage came from (gps, admin, auto, driver); null when none was recorded. */
+    private function stageSource(LiveOrderSchedule $trip): ?string
+    {
+        $stage = collect(array_reverse(TripStages::STAGES))->first(fn ($s) => ! empty($trip->{"actual_{$s}_start"}));
+
+        return $stage ? LiveTripStageEvent::where('trip_type', 'truck')->where('trip_id', $trip->id)->where('stage', $stage)->where('kind', 'start')->where('applied', true)->orderByDesc('id')->value('source') : null;
     }
 
     /** The trip a truck is on now (started, not back), else its next planned one, else the last. */

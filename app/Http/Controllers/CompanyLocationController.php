@@ -84,6 +84,7 @@ class CompanyLocationController extends Controller
                     $location->phone = $request->mobile;
                     $location->address = $request->address;
                     $location->latitude = $request->latitude;
+                    $location->radius_m = $request->filled('radius_m') ? (int) $request->radius_m : null;
                     $location->longitude = $request->longitude;
                     $location->status = $request->input('status', 'Inactive');
                     $location->update();
@@ -101,6 +102,7 @@ class CompanyLocationController extends Controller
                     $location->phone = $request->mobile;
                     $location->address = $request->address;
                     $location->latitude = $request->latitude;
+                    $location->radius_m = $request->filled('radius_m') ? (int) $request->radius_m : null;
                     $location->longitude = $request->longitude;
                     $location->status = $request->input('status', 'Inactive');
                     $location->save();

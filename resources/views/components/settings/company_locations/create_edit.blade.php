@@ -120,6 +120,10 @@
                                 <label class="selext-label">Address</label>
                                 <textarea class="form-control user-profileinput" name="address" id="address" placeholder="Enter Address" rows="5" >{{@$location->address}}</textarea>
                             </div>
+                            <div class="profileinput-box position-relative mt-3">
+                                <label class="selext-label">Plant radius (metres)</label>
+                                <input type="number" name="radius_m" min="20" max="5000" value="{{ @$location->radius_m }}" class="form-control user-profileinput" placeholder="Default">
+                            </div>
                             <input type="hidden" name="latitude" value="{{@$location->latitude}}" id="lat">
                             <input type="hidden" name="longitude" value="{{@$location->longitude}}" id="lng">
                         </div>
