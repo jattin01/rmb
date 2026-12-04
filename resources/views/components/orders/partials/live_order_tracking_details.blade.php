@@ -33,6 +33,26 @@
                     </div>
                 </div>
 
+                <div id="orderStages" style="margin-top: 2rem;">
+                    <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Stages (Dispatch)</p>
+                    <p style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">Start a trip, finish its current stage, or correct the times of a stage. Times are the company clock. GPS changes stages by itself when it is switched on; the first update of a stage stays. Planned times are never changed here.</p>
+                    <div id="orderStagesError" class="alert alert-danger" style="display: none;"></div>
+                    <div class="d-flex align-items-center" style="gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                        <select id="orderStagesJob" class="form-control" style="max-width: 320px;" onchange="renderOrderStages()"></select>
+                        <span id="orderStagesStart"></span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table general-table">
+                            <thead>
+                                <tr><th>Stage</th><th>Planned</th><th>Actual</th><th>Source</th><th>Action</th></tr>
+                            </thead>
+                            <tbody id="orderStagesRows">
+                                <tr><td colspan="5" class="text-muted">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <div class="order-details mt-4">
                     <div class="row">
                         <div class="col-md-6 mb-sm-0 mb-2">
@@ -541,9 +561,103 @@
             .catch(function (error) { console.log('Order tracking: ', error); });
     }
 
+    // ---- Stages: Dispatch starts a trip, finishes its current stage or corrects a stage's times ----
+    var orderStagesUrl = "{{ route('web.liveOrder.stages', $orderDetail->id) }}";
+    var orderStagesData = null;
+    var OS_SOURCES = {gps: 'GPS', admin: 'Dispatch', auto: 'Auto', driver: 'Driver'};
+
+    function osNow() {
+        return orderStagesData ? orderStagesData.serverTime.slice(0, 16).replace(' ', 'T') : '';
+    }
+
+    function osShow(message) {
+        var box = document.getElementById('orderStagesError');
+        box.textContent = message || '';
+        box.style.display = message ? 'block' : 'none';
+    }
+
+    function loadOrderStages() {
+        fetch(orderStagesUrl, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { return response.json(); })
+            .then(function (data) { orderStagesData = data; renderOrderStages(); })
+            .catch(function (error) { console.log('Order stages: ', error); });
+    }
+
+    function osSelected() {
+        var select = document.getElementById('orderStagesJob');
+        return orderStagesData.jobs.filter(function (j) { return j.type + ':' + j.id === select.value; })[0] || null;
+    }
+
+    function renderOrderStages() {
+        if (!orderStagesData) { return; }
+        var select = document.getElementById('orderStagesJob');
+        var wanted = select.value;
+        if (!select.options.length) {
+            select.innerHTML = orderStagesData.jobs.map(function (j) {
+                return '<option value="' + j.type + ':' + j.id + '">' + otEscape((j.type === 'pump' ? 'Pump ' : '') + j.name) + ' · trip ' + j.trip + '</option>';
+            }).join('');
+        }
+        if (wanted) { select.value = wanted; }
+        var job = osSelected();
+        var rows = document.getElementById('orderStagesRows');
+        var start = document.getElementById('orderStagesStart');
+        if (!job) { rows.innerHTML = '<tr><td colspan="5" class="text-muted">No trips on this order.</td></tr>'; start.innerHTML = ''; return; }
+        start.innerHTML = job.canStart
+            ? '<input type="datetime-local" id="osStartAt" class="form-control d-inline-block" style="width: auto;" value="' + osNow() + '"> <button class="btn btn-success btn-sm" onclick="osSend(\'start\', null)">Start trip</button>'
+            : (job.done ? '<span class="text-muted">Trip finished</span>' : '');
+        rows.innerHTML = job.stages.map(function (s) {
+            var actual = s.actualStart ? s.actualStart.slice(11) + (s.actualEnd ? ' - ' + s.actualEnd.slice(11) + ' <span class="text-muted small">(' + s.minutes + ' min)</span>' : ' - ...') : '-';
+            var action = '';
+            if (s.state === 'current') {
+                action = '<input type="datetime-local" id="osAt_' + s.key + '" class="form-control d-inline-block" style="width: auto;" value="' + osNow() + '"> <button class="btn btn-success btn-sm" onclick="osSend(\'finish\', \'' + s.key + '\')">Finish</button> ';
+            }
+            if (s.state !== 'pending') {
+                action += '<button class="btn export-btn btn-sm" onclick="osEdit(\'' + s.key + '\')">Edit times</button>';
+            }
+            return '<tr><td><strong>' + otEscape(s.label) + '</strong>' + (s.state === 'current' ? ' <span class="text-muted small">· now</span>' : '') + '</td>'
+                + '<td>' + (s.plannedStart ? s.plannedStart.slice(11) + ' - ' + (s.plannedEnd || '').slice(11) : '-') + '</td>'
+                + '<td>' + actual + '</td>'
+                + '<td>' + (s.source ? otEscape(OS_SOURCES[s.source] || s.source) : '-') + '</td>'
+                + '<td>' + action + '</td></tr>'
+                + '<tr id="osEdit_' + s.key + '" style="display: none;"><td colspan="5">'
+                + 'Start <input type="datetime-local" id="osEditStart_' + s.key + '" class="form-control d-inline-block" style="width: auto;" value="' + (s.actualStart ? s.actualStart.replace(' ', 'T') : '') + '"> '
+                + 'Finish <input type="datetime-local" id="osEditEnd_' + s.key + '" class="form-control d-inline-block" style="width: auto;" value="' + (s.actualEnd ? s.actualEnd.replace(' ', 'T') : '') + '"> '
+                + '<button class="btn btn-success btn-sm" onclick="osSend(\'correct\', \'' + s.key + '\')">Save</button></td></tr>';
+        }).join('');
+    }
+
+    function osEdit(key) {
+        var row = document.getElementById('osEdit_' + key);
+        row.style.display = row.style.display === 'none' ? '' : 'none';
+    }
+
+    function osSend(action, stage) {
+        var job = osSelected();
+        if (!job) { return; }
+        var body = {type: job.type, id: job.id, action: action, stage: stage};
+        var value = function (id) { var el = document.getElementById(id); return el && el.value ? el.value.replace('T', ' ') : null; };
+        if (action === 'start') { body.at = value('osStartAt'); }
+        if (action === 'finish') { body.at = value('osAt_' + stage); }
+        if (action === 'correct') { body.start = value('osEditStart_' + stage); body.end = value('osEditEnd_' + stage); }
+        osShow('');
+        fetch("{{ route('web.liveOrder.stages.update', $orderDetail->id) }}", {
+            method: 'POST',
+            headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': "{{ csrf_token() }}"},
+            body: JSON.stringify(body)
+        }).then(function (response) {
+            return response.json().then(function (data) { return {ok: response.ok, data: data}; });
+        }).then(function (result) {
+            if (!result.ok) { osShow(result.data.message || 'This could not be saved.'); return; }
+            orderStagesData = result.data;
+            renderOrderStages();
+            loadOrderTracking();
+        }).catch(function (error) { osShow('This could not be saved.'); console.log('Order stages: ', error); });
+    }
+
     function startOrderTracking() {
         stopOrderTracking();
         loadOrderTracking();
+        loadOrderStages();
         orderTrackingTimer = setInterval(loadOrderTracking, 15000);
     }
 

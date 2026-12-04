@@ -3,9 +3,11 @@
 namespace App\Services\Stages;
 
 use App\Helpers\ScheduleClock;
+use App\Models\LiveOrderPumpSchedule;
 use App\Models\LiveOrderSchedule;
 use App\Models\LiveTripStageEvent;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,10 +22,24 @@ class TripStages
     /** The seven stages of a truck trip, in order. */
     public const STAGES = ['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
 
-    /** The stage a trip is in now: started and not finished. Null: not started, or back. */
-    public static function current(LiveOrderSchedule $trip): ?string
+    /** A pump job has no loading: six stages. */
+    public const PUMP_STAGES = ['qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
+
+    /** @return string[] the stages of this kind of trip, in order */
+    public static function stagesOf(Model $trip): array
     {
-        foreach (self::STAGES as $stage) {
+        return $trip instanceof LiveOrderPumpSchedule ? self::PUMP_STAGES : self::STAGES;
+    }
+
+    public static function typeOf(Model $trip): string
+    {
+        return $trip instanceof LiveOrderPumpSchedule ? 'pump' : 'truck';
+    }
+
+    /** The stage a trip is in now: started and not finished. Null: not started, or back. */
+    public static function current(Model $trip): ?string
+    {
+        foreach (self::stagesOf($trip) as $stage) {
             if ($trip->{"actual_{$stage}_start"} && ! $trip->{"actual_{$stage}_end"}) {
                 return $stage;
             }
@@ -33,14 +49,15 @@ class TripStages
     }
 
     /** @return bool true when the stage was finished by this call */
-    public function finish(LiveOrderSchedule $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null): bool
+    public function finish(Model $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null): bool
     {
-        if (! in_array($stage, self::STAGES, true)) {
+        $stages = self::stagesOf($trip);
+        if (! in_array($stage, $stages, true)) {
             throw new \InvalidArgumentException("Unknown stage {$stage}");
         }
 
-        return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note) {
-            $fresh = LiveOrderSchedule::lockForUpdate()->find($trip->id);
+        return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages) {
+            $fresh = $trip::lockForUpdate()->find($trip->id);
             if (! $fresh) {
                 return false;
             }
@@ -57,13 +74,15 @@ class TripStages
             $fresh->{"actual_{$stage}_time"} = $start->diffInMinutes($end);
             $this->log($fresh, $stage, 'end', $end, $source, true, $note, $lat, $lng);
 
-            $next = self::STAGES[array_search($stage, self::STAGES, true) + 1] ?? null;
+            $next = $stages[array_search($stage, $stages, true) + 1] ?? null;
             if ($next) {
                 $nextStart = $end->copy()->addMinute();   // as the driver app does
                 $fresh->{"actual_{$next}_start"} = $nextStart;
                 if ($next === 'pouring') {
                     $fresh->actual_delivery_start = $nextStart;
-                    $fresh->actual_deviation = $nextStart->diffInMinutes(Carbon::parse($fresh->planned_pouring_start));
+                    if ($fresh instanceof LiveOrderSchedule) {
+                        $fresh->actual_deviation = $nextStart->diffInMinutes(Carbon::parse($fresh->planned_pouring_start));
+                    }
                 }
                 $this->log($fresh, $next, 'start', $nextStart, $source, true, null, $lat, $lng);
             }
@@ -74,10 +93,74 @@ class TripStages
         });
     }
 
-    private function log(LiveOrderSchedule $trip, string $stage, string $kind, Carbon $at, string $source, bool $applied, ?string $note, ?float $lat, ?float $lng): void
+    /** Starts the first stage of a trip that has not started (truck: loading, pump: qc). @return bool true when it was started by this call */
+    public function start(Model $trip, Carbon $at, string $source, ?string $note = null): bool
+    {
+        $first = self::stagesOf($trip)[0];
+
+        return DB::transaction(function () use ($trip, $at, $source, $note, $first) {
+            $fresh = $trip::lockForUpdate()->find($trip->id);
+            if (! $fresh || $fresh->{"actual_{$first}_start"}) {
+                if ($fresh) {
+                    $this->log($fresh, $first, 'start', $at, $source, false, $note ?: 'Already started; the first update stays.', null, null);
+                }
+
+                return false;
+            }
+            $start = $at->copy()->min(ScheduleClock::now());
+            $fresh->{"actual_{$first}_start"} = $start;
+            $this->log($fresh, $first, 'start', $start, $source, true, $note, null, null);
+            $fresh->save();
+            $trip->setRawAttributes($fresh->getAttributes(), true);
+
+            return true;
+        });
+    }
+
+    /**
+     * Corrects the recorded times of a stage that has started (Dispatch). Only actual times change, never a planned one.
+     * An end time is not before its start and not in the future.
+     *
+     * @return string|null null when done, else why it was refused
+     */
+    public function correct(Model $trip, string $stage, ?Carbon $start, ?Carbon $end, string $source, ?string $note = null): ?string
+    {
+        if (! in_array($stage, self::stagesOf($trip), true)) {
+            return 'Unknown stage.';
+        }
+
+        return DB::transaction(function () use ($trip, $stage, $start, $end, $source, $note) {
+            $fresh = $trip::lockForUpdate()->find($trip->id);
+            if (! $fresh || ! $fresh->{"actual_{$stage}_start"}) {
+                return 'This stage has not started.';
+            }
+            $now = ScheduleClock::now();
+            $newStart = $start ? $start->copy() : Carbon::parse($fresh->{"actual_{$stage}_start"});
+            $newEnd = $end ? $end->copy() : ($fresh->{"actual_{$stage}_end"} ? Carbon::parse($fresh->{"actual_{$stage}_end"}) : null);
+            if ($newStart->gt($now)) {
+                return 'The start time is in the future.';
+            }
+            if ($newEnd && ($newEnd->gt($now) || $newEnd->lt($newStart))) {
+                return $newEnd->gt($now) ? 'The finish time is in the future.' : 'The finish time is before the start time.';
+            }
+            $fresh->{"actual_{$stage}_start"} = $newStart;
+            $this->log($fresh, $stage, 'start', $newStart, $source, true, $note ?: 'Corrected by Dispatch.', null, null);
+            if ($newEnd) {
+                $fresh->{"actual_{$stage}_end"} = $newEnd;
+                $fresh->{"actual_{$stage}_time"} = $newStart->diffInMinutes($newEnd);
+                $this->log($fresh, $stage, 'end', $newEnd, $source, true, $note ?: 'Corrected by Dispatch.', null, null);
+            }
+            $fresh->save();
+            $trip->setRawAttributes($fresh->getAttributes(), true);
+
+            return null;
+        });
+    }
+
+    private function log(Model $trip, string $stage, string $kind, Carbon $at, string $source, bool $applied, ?string $note, ?float $lat, ?float $lng): void
     {
         LiveTripStageEvent::create([
-            'group_company_id' => $trip->group_company_id, 'trip_type' => 'truck', 'trip_id' => $trip->id, 'stage' => $stage, 'kind' => $kind,
+            'group_company_id' => $trip->group_company_id, 'trip_type' => self::typeOf($trip), 'trip_id' => $trip->id, 'stage' => $stage, 'kind' => $kind,
             'at' => $at, 'source' => $source, 'applied' => $applied, 'note' => $note ? mb_substr($note, 0, 250) : null, 'latitude' => $lat, 'longitude' => $lng,
         ]);
     }

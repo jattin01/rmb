@@ -128,6 +128,33 @@ class LiveOrderController extends Controller
         return response()->json(app(\App\Services\Wialon\OrderTracking::class)->forOrder($order));
     }
 
+    /** The stages of every trip and pump job of a live order (Dispatch screen). */
+    public function stagesStatus(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+
+        return response()->json(app(\App\Services\Stages\OrderStages::class)->forOrder($order));
+    }
+
+    /** Dispatch starts a trip, finishes its current stage or corrects the times of a stage. Only actual times change. */
+    public function stagesUpdate(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+        $data = $request->validate([
+            'type' => ['required', 'in:truck,pump'], 'id' => ['required', 'integer'], 'action' => ['required', 'in:start,finish,correct'],
+            'stage' => ['nullable', 'string', 'max:20'], 'at' => ['nullable', 'string', 'max:20'], 'start' => ['nullable', 'string', 'max:20'], 'end' => ['nullable', 'string', 'max:20'],
+        ]);
+        $service = app(\App\Services\Stages\OrderStages::class);
+        $error = $service->update($order, $data);
+        if ($error) {
+            return response()->json(['message' => $error], 422);
+        }
+
+        return response()->json($service->forOrder($order));
+    }
+
     public function getOrderDetail(Request $request, String $orderId)
     {
         try {
