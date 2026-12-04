@@ -12,6 +12,9 @@ use Carbon\Carbon;
 
 class LiveOrderHelper
 {
+    /** Most hours one trip bar can span on the Live Schedule page (the page shows one 28-hour operating day). */
+    private const MAX_GRAPH_HOURS = 30;
+
     public static function getLiveOrderMarker() : float
     {
         $currentDateTime = Carbon::parse();
@@ -370,6 +373,9 @@ class LiveOrderHelper
         if((int)$endMinutes > 0){
             $colspan += 1; 
         }
+
+        // Actual times far from the planned ones make this span huge; the page only shows one operating day.
+        $colspan = min($colspan, self::MAX_GRAPH_HOURS);
 
         for ($i = 1; $i <= $colspan * 6; $i++) {
             array_push($colArr, $i);
