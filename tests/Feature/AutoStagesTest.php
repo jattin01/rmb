@@ -133,6 +133,29 @@ class AutoStagesTest extends TestCase
         $this->assertSame(['loading', 'qc', 'travel', 'cleaning', 'return'], $gps);
     }
 
+    public function test_with_cleaning_at_the_plant_the_truck_is_not_finished_when_it_is_back(): void
+    {
+        $stages = app(TripStages::class);
+        $this->trip->forceFill(['cleaning_place' => 'plant'])->save();
+        // Loading .. pouring recorded by Dispatch.
+        foreach (['loading', 'qc', 'travel', 'insp', 'pouring'] as $s) {
+            $this->assertTrue($stages->finish($this->trip, $s, ScheduleClock::now()->subMinutes(40), LiveTripStageEvent::ADMIN));
+            $this->trip = $this->trip->fresh();
+        }
+        $this->assertSame('return', TripStages::current($this->trip));
+
+        // Leaving the site does not end anything: the cleaning is at the plant. Back inside the plant ends the return.
+        $this->at(self::SITE, 100, 30);
+        $this->at(self::SITE, 3000, 20);
+        $this->at(self::SITE, 4000, 19);
+        $this->assertSame([], $this->check());
+        $this->at(self::PLANT, 150, 6);
+        $this->at(self::PLANT, 100, 5);
+        $this->assertSame(['return'], $this->check());
+        $this->assertSame('cleaning', TripStages::current($this->trip), 'cleaning at the plant is still to be done');
+        $this->assertSame([], $this->check(), 'GPS does not end the cleaning');
+    }
+
     public function test_a_trip_that_starts_away_from_the_plant_is_not_closed(): void
     {
         $this->at(self::PLANT, 5000, 10);

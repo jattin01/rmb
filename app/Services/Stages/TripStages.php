@@ -25,10 +25,23 @@ class TripStages
     /** A pump job has no loading: six stages. */
     public const PUMP_STAGES = ['qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
 
+    /** Cleaning at the plant: pouring, return, then cleaning (the truck is not free until it is cleaned). */
+    public const PLANT_CLEANING_STAGES = ['loading', 'qc', 'travel', 'insp', 'pouring', 'return', 'cleaning'];
+
     /** @return string[] the stages of this kind of trip, in order */
     public static function stagesOf(Model $trip): array
     {
-        return $trip instanceof LiveOrderPumpSchedule ? self::PUMP_STAGES : self::STAGES;
+        if ($trip instanceof LiveOrderPumpSchedule) {
+            return self::PUMP_STAGES;
+        }
+
+        return ($trip->cleaning_place ?? 'site') === 'plant' ? self::PLANT_CLEANING_STAGES : self::STAGES;
+    }
+
+    /** Where a truck trip is cleaned: site or plant. */
+    public static function cleaningPlace(Model $trip): string
+    {
+        return $trip instanceof LiveOrderPumpSchedule ? 'site' : (($trip->cleaning_place ?? 'site') === 'plant' ? 'plant' : 'site');
     }
 
     public static function typeOf(Model $trip): string

@@ -53,6 +53,8 @@ class OrderStages
         }
         $source = LiveTripStageEvent::ADMIN;
         switch ($in['action']) {
+            case 'cleaning_place':
+                return $this->setCleaningPlace($job, (string) ($in['place'] ?? ''));
             case 'start':
                 return $this->stages->start($job, $at, $source) ? null : 'This trip has already started.';
             case 'finish':
@@ -70,6 +72,45 @@ class OrderStages
         }
 
         return 'Unknown action.';
+    }
+
+    /** Site or plant; a truck trip only. */
+    private function setCleaningPlace(Model $job, string $place): ?string
+    {
+        if (! $job instanceof LiveOrderSchedule) {
+            return 'Only a truck trip has a cleaning place.';
+        }
+        if (! in_array($place, ['site', 'plant'], true)) {
+            return 'The cleaning place is site or plant.';
+        }
+        if (TripStages::cleaningPlace($job) === $place) {
+            return null;
+        }
+        // The stage that has just started moves to its place in the other order; nothing recorded is lost.
+        if ($place === 'plant') {
+            // site -> plant: possible until the truck is on its way back. Cleaning that has just started becomes the return.
+            if ($job->actual_return_start || $job->actual_cleaning_end) {
+                return 'The truck is already on its way back.';
+            }
+            if ($job->actual_cleaning_start) {
+                $job->actual_return_start = $job->actual_cleaning_start;
+                $job->actual_cleaning_start = null;
+                $job->actual_cleaning_time = null;
+            }
+        } else {
+            // plant -> site: possible until cleaning has started. A return that has just started becomes the cleaning.
+            if ($job->actual_cleaning_start || $job->actual_return_end) {
+                return 'The truck is already back at the plant.';
+            }
+            if ($job->actual_return_start) {
+                $job->actual_cleaning_start = $job->actual_return_start;
+                $job->actual_return_start = null;
+                $job->actual_return_time = null;
+            }
+        }
+        $job->forceFill(['cleaning_place' => $place])->save();
+
+        return null;
     }
 
     /** Dispatch types the company's wall clock (the same clock every stored time is in). */
@@ -125,7 +166,7 @@ class OrderStages
         return [
             'type' => $type, 'id' => (int) $job->id, 'trip' => (int) $job->trip,
             'name' => $type === 'pump' ? (string) $job->pump : (string) $job->transit_mixer,
-            'current' => $current, 'canStart' => ! $started,
+            'cleaningPlace' => TripStages::cleaningPlace($job), 'current' => $current, 'canStart' => ! $started,
             'done' => ! $current && $started,
             'stages' => $stages,
         ];

@@ -85,7 +85,7 @@ class StageDetector
                     $closed[] = 'travel';
                 }
             }
-        } elseif ($stage === 'cleaning') {
+        } elseif ($stage === 'cleaning' && TripStages::cleaningPlace($trip) === 'site') {
             if ($site && $all(fn ($p) => ! $inside($p, $site, 1.5)) && $wasInside($site)) {
                 if ($this->stages->finish($trip, 'cleaning', $at, LiveTripStageEvent::GPS, $lat, $lng, 'Left the site')) {
                     $closed[] = 'cleaning';

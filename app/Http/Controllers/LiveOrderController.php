@@ -143,7 +143,7 @@ class LiveOrderController extends Controller
         $order = LiveOrder::findOrFail((int) $orderId);
         abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
         $data = $request->validate([
-            'type' => ['required', 'in:truck,pump'], 'id' => ['required', 'integer'], 'action' => ['required', 'in:start,finish,correct'],
+            'type' => ['required', 'in:truck,pump'], 'id' => ['required', 'integer'], 'action' => ['required', 'in:start,finish,correct,cleaning_place'], 'place' => ['nullable', 'in:site,plant'],
             'stage' => ['nullable', 'string', 'max:20'], 'at' => ['nullable', 'string', 'max:20'], 'start' => ['nullable', 'string', 'max:20'], 'end' => ['nullable', 'string', 'max:20'],
         ]);
         $service = app(\App\Services\Stages\OrderStages::class);

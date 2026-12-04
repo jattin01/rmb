@@ -88,6 +88,54 @@ class OrderStagesTest extends TestCase
         $this->assertSame($planned, $after->only(array_keys($planned)), 'a planned time is never changed');
     }
 
+    public function test_cleaning_at_the_plant_comes_after_the_return_and_can_be_chosen_while_cleaning_has_just_started(): void
+    {
+        $now = ScheduleClock::now();
+        $t = fn (int $minutesAgo) => $now->copy()->subMinutes($minutesAgo)->format('Y-m-d H:i');
+        $this->send(['action' => 'start', 'at' => $t(100)])->assertOk();
+        foreach (['loading' => 90, 'qc' => 80, 'travel' => 60, 'insp' => 50] as $stage => $ago) {
+            $this->send(['action' => 'finish', 'stage' => $stage, 'at' => $t($ago)])->assertOk();
+        }
+
+        // Cleaning at the plant, chosen before pouring ends: pouring, return, cleaning.
+        $json = $this->send(['action' => 'cleaning_place', 'place' => 'plant'])->assertOk()->json();
+        $this->assertSame('plant', $this->job($json)['cleaningPlace']);
+        $this->assertSame(['Loading', 'Plant QC', 'Outbound travel', 'Site QC (inspection)', 'Pouring', 'Return', 'Cleaning'], array_column($this->job($json)['stages'], 'label'));
+        $json = $this->send(['action' => 'finish', 'stage' => 'pouring', 'at' => $t(30)])->assertOk()->json();
+        $this->assertSame('return', $this->job($json)['current']);
+        $json = $this->send(['action' => 'finish', 'stage' => 'return', 'at' => $t(15)])->assertOk()->json();
+        $this->assertSame('cleaning', $this->job($json)['current']);
+        $this->assertFalse($this->job($json)['done'], 'the truck is not finished while cleaning is outstanding');
+        $json = $this->send(['action' => 'finish', 'stage' => 'cleaning', 'at' => $t(5)])->assertOk()->json();
+        $this->assertNull($this->job($json)['current']);
+        $this->assertTrue($this->job($json)['done']);
+    }
+
+    public function test_cleaning_place_can_change_after_pouring_ended_but_not_once_the_truck_is_on_its_way_back(): void
+    {
+        $now = ScheduleClock::now();
+        $t = fn (int $minutesAgo) => $now->copy()->subMinutes($minutesAgo)->format('Y-m-d H:i');
+        $this->send(['action' => 'start', 'at' => $t(100)])->assertOk();
+        foreach (['loading' => 90, 'qc' => 80, 'travel' => 60, 'insp' => 50, 'pouring' => 30] as $stage => $ago) {
+            $this->send(['action' => 'finish', 'stage' => $stage, 'at' => $t($ago)])->assertOk();
+        }
+        // Site cleaning has just started; the driver says the truck is cleaned at the plant: it becomes the return.
+        $json = $this->send(['action' => 'cleaning_place', 'place' => 'plant'])->assertOk()->json();
+        $this->assertSame('return', $this->job($json)['current']);
+        $row = collect($this->job($json)['stages'])->keyBy('key');
+        $this->assertNull($row['cleaning']['actualStart']);
+        $this->assertNotNull($row['return']['actualStart']);
+
+        // ... and back again while cleaning has not started.
+        $json = $this->send(['action' => 'cleaning_place', 'place' => 'site'])->assertOk()->json();
+        $this->assertSame('cleaning', $this->job($json)['current']);
+
+        // Once the truck is on its way back (site cleaning done) the place cannot change.
+        $this->send(['action' => 'finish', 'stage' => 'cleaning', 'at' => $t(20)])->assertOk();
+        $this->send(['action' => 'cleaning_place', 'place' => 'plant'])->assertStatus(422);
+        $this->send(['action' => 'cleaning_place', 'place' => 'garage'])->assertStatus(422);
+    }
+
     public function test_a_pump_job_has_six_stages_and_is_updated_the_same_way(): void
     {
         $pump = LiveOrderPumpSchedule::where('group_company_id', 1)->where('status', 'Active')->first();

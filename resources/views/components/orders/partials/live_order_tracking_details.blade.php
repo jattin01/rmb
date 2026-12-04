@@ -605,6 +605,11 @@
         start.innerHTML = job.canStart
             ? '<input type="datetime-local" id="osStartAt" class="form-control d-inline-block" style="width: auto;" value="' + osNow() + '"> <button class="btn btn-success btn-sm" onclick="osSend(\'start\', null)">Start trip</button>'
             : (job.done ? '<span class="text-muted">Trip finished</span>' : '');
+        if (job.type === 'truck' && !job.done) {
+            start.innerHTML += ' <label class="mb-0 ml-2">Cleaning at</label> <select class="form-control d-inline-block" style="width: auto;" onchange="osSend(\'cleaning_place\', null, this.value)">'
+                + '<option value="site"' + (job.cleaningPlace === 'site' ? ' selected' : '') + '>Site</option>'
+                + '<option value="plant"' + (job.cleaningPlace === 'plant' ? ' selected' : '') + '>Plant</option></select>';
+        }
         rows.innerHTML = job.stages.map(function (s) {
             var actual = s.actualStart ? s.actualStart.slice(11) + (s.actualEnd ? ' - ' + s.actualEnd.slice(11) + ' <span class="text-muted small">(' + s.minutes + ' min)</span>' : ' - ...') : '-';
             var action = '';
@@ -631,10 +636,10 @@
         row.style.display = row.style.display === 'none' ? '' : 'none';
     }
 
-    function osSend(action, stage) {
+    function osSend(action, stage, place) {
         var job = osSelected();
         if (!job) { return; }
-        var body = {type: job.type, id: job.id, action: action, stage: stage};
+        var body = {type: job.type, id: job.id, action: action, stage: stage, place: place || null};
         var value = function (id) { var el = document.getElementById(id); return el && el.value ? el.value.replace('T', ' ') : null; };
         if (action === 'start') { body.at = value('osStartAt'); }
         if (action === 'finish') { body.at = value('osAt_' + stage); }
