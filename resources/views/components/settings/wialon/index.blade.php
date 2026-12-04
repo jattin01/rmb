@@ -125,11 +125,12 @@
                                 <p class="wl-sub">The stage of a truck trip changes by itself from its position. A stage that is already recorded is never changed by GPS.</p>
                             </div>
                             <ul class="wl-steps">
+                                <li>At its plant shortly before its time: Loading starts.</li>
                                 <li>Leaves the plant: Plant QC ends, On the way starts.</li>
                                 <li>Reaches the site: Site QC starts.</li>
-                                <li>Leaves the site: Return starts.</li>
-                                <li>Back at the plant: the trip ends.</li>
-                                <li>Loading, the end of Site QC and pouring are entered by Dispatch.</li>
+                                <li>Stands within 15 m of its pump for a minute: pouring starts. Leaves the pump: pouring ends (pumps with a GPS unit only).</li>
+                                <li>Leaves the site: Return starts. Back at the plant: the trip ends.</li>
+                                <li>Cleaning, and pouring without a GPS pump, are entered by the driver or Dispatch.</li>
                             </ul>
                             <div class="wl-grid">
                                 <div class="wl-full">

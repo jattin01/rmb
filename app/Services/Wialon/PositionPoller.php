@@ -78,9 +78,7 @@ class PositionPoller
         if ($settings->auto_stages) {
             $detector = $this->detector ??= app(StageDetector::class);
             foreach ($fresh as $f) {
-                if ($f['kind'] === 'mixer') {
-                    $out['stages'] += count($detector->check($f['trip'], $f['vehicle'], $settings));
-                }
+                $out['stages'] += count($detector->check($f['trip'], $f['vehicle'], $settings));
             }
         }
         if ($fresh) {

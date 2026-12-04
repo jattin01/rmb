@@ -37,6 +37,13 @@ return [
         'site_radius_m'  => (int) env('WIALON_STAGES_SITE_M', 200),
         // A truck is inside / outside a place when its last this-many positions agree.
         'points'         => (int) env('WIALON_STAGES_POINTS', 2),
+        // Loading starts when the truck is at its plant, at the earliest this long before its planned loading start.
+        'loading_early_minutes' => (int) env('WIALON_STAGES_LOADING_EARLY', 15),
+        // Pouring starts when the truck stands (0 km/h) within this many metres of its pump for this many seconds,
+        // and ends when it is farther than the exit distance from the pump.
+        'pump_radius_m'      => (int) env('WIALON_STAGES_PUMP_M', 15),
+        'pump_hold_seconds'  => (int) env('WIALON_STAGES_PUMP_HOLD', 60),
+        'pump_exit_m'        => (int) env('WIALON_STAGES_PUMP_EXIT_M', 30),
     ],
 
 
