@@ -112,6 +112,33 @@ class LiveScheduleRebuildTest extends TestCase
         $this->assertCount(count($runningBefore) + count($idleBefore), $now);
     }
 
+    public function test_the_live_schedule_is_the_published_schedule_copied_without_changing_a_planned_time(): void
+    {
+        OrderScheduleHelper::generateLiveSchedule($this->company, $this->date);
+
+        $stages = ['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
+        $columns = [];
+        foreach ($stages as $s) {
+            array_push($columns, "planned_{$s}_start", "planned_{$s}_end", "planned_{$s}_time");
+        }
+        $checked = 0;
+        foreach (LiveOrder::whereIn('og_order_id', $this->publishedOrderIds())->get() as $live) {
+            $published = \Illuminate\Support\Facades\DB::table('order_schedules')->where('order_id', $live->og_order_id)->get()->groupBy('trip');
+            foreach (LiveOrderSchedule::where('order_id', $live->id)->get() as $trip) {
+                $source = $published[$trip->trip][0] ?? null;
+                if (! $source) {
+                    continue;
+                }
+                foreach ($columns as $col) {
+                    $published_col = substr($col, strlen('planned_'));   // the published schedule has no planned_ prefix
+                    $this->assertEquals($source->$published_col, $trip->$col, "order {$live->order_no} trip {$trip->trip} {$col} differs from the published schedule");
+                }
+                $checked++;
+            }
+        }
+        $this->assertGreaterThan(0, $checked);
+    }
+
     public function test_publishing_builds_the_live_schedule(): void
     {
         $ids = $this->publishedOrderIds();

@@ -33,6 +33,13 @@
                     </div>
                 </div>
 
+                <div id="orderForecast" style="margin-top: 2rem;">
+                    <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Forecast against plan</p>
+                    <p style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">From the actual stage times. A stage that is running counts at least the time it has already taken; the stages to come take their planned time. This only shows the forecast: the schedule is not changed.</p>
+                    <div id="orderForecastError" class="alert alert-danger" style="display: none;"></div>
+                    <div id="orderForecastBody"><span class="text-muted">Loading...</span></div>
+                </div>
+
                 <div id="orderStages" style="margin-top: 2rem;">
                     <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Stages (Dispatch)</p>
                     <p style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">Start a trip, finish its current stage, or correct the times of a stage. Times are the company clock. GPS changes stages by itself when it is switched on; the first update of a stage stays. Planned times are never changed here.</p>
@@ -561,6 +568,78 @@
             .catch(function (error) { console.log('Order tracking: ', error); });
     }
 
+    // ---- Forecast against plan, and the Production Manager's decision on the proposed action ----
+    var orderForecastUrl = "{{ route('web.liveOrder.forecast', $orderDetail->id) }}";
+
+    function ofTime(value) { return value ? value.slice(11) : '-'; }
+
+    function renderOrderForecast(data) {
+        var box = document.getElementById('orderForecastBody');
+        if (!box) { return; }
+        if (data.status === 'not_started') {
+            box.innerHTML = '<span class="text-muted">No trip of this order has started yet. Planned finish ' + ofTime(data.originalFinish) + '.</span>';
+            return;
+        }
+        var late = data.delayMinutes > data.toleranceMinutes || (data.action !== null);
+        var html = '<div class="wl-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1rem;">'
+            + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px;">' + ofTime(data.originalFinish) + '</b><span style="font-size:12px; color:#6f6f6f;">Original finish</span></div>'
+            + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px;">' + ofTime(data.forecastFinish) + '</b><span style="font-size:12px; color:#6f6f6f;">Forecast finish</span></div>'
+            + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (late ? '#d6293e' : '#198754') + ';">' + (data.delayMinutes > 0 ? '+' : '') + data.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Delay of the order</span></div>'
+            + (data.worstTrip ? '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (data.worstTrip.delayMinutes > data.toleranceMinutes ? '#d6293e' : '#198754') + ';">' + (data.worstTrip.delayMinutes > 0 ? '+' : '') + data.worstTrip.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Furthest behind: trip ' + data.worstTrip.trip + ' of ' + otEscape(data.worstTrip.truck) + '</span></div>' : '')
+            + '</div>';
+        if (data.whereLost.length) {
+            html += '<p style="margin: 0 0 .25rem; font-weight: 600;">Where the time was lost</p><ul style="margin: 0 0 1rem; padding-left: 1.2rem;">'
+                + data.whereLost.map(function (w) { return '<li>' + otEscape(w.label) + ': ' + w.minutes + ' min over plan</li>'; }).join('') + '</ul>';
+        }
+        if (data.action) {
+            var d = data.action.decision;
+            html += '<p style="margin: 0 0 .25rem; font-weight: 600;">Proposed action</p><p style="margin: 0 0 .5rem;">' + otEscape(data.action.text) + '</p>';
+            if (data.impacts.length) {
+                html += '<p style="margin: 0 0 .5rem; font-size: 12.5px; color: #6f6f6f;">Impact on other orders: ' + data.impacts.map(function (i) {
+                    return 'order ' + otEscape(i.orderNo) + ' trip ' + i.trip + ' (' + i.lateMinutes + ' min late)';
+                }).join(', ') + '</p>';
+            }
+            if (d) {
+                html += '<p style="margin: 0 0 .5rem;"><span style="font-weight: 600; color:' + (d.status === 'approved' ? '#198754' : '#b02a37') + ';">' + (d.status === 'approved' ? 'Approved' : 'Rejected') + '</span> by '
+                    + otEscape(d.by || '') + ' at ' + ofTime(d.at) + '. <span class="text-muted small">The schedule was not changed; Dispatch carries the action out.</span></p>';
+            } else {
+                html += '<p class="text-muted small" style="margin: 0 0 .5rem;">Waiting for the Production Manager.</p>';
+            }
+            if (data.canApprove) {
+                html += '<button class="btn btn-success btn-sm" onclick="ofDecide(\'approved\')">Approve</button> <button class="btn export-btn btn-sm" onclick="ofDecide(\'rejected\')">Reject</button>';
+            }
+        } else {
+            html += '<p class="text-muted" style="margin: 0;">No action needed: no trip is more than ' + data.toleranceMinutes + ' min behind its plan.</p>';
+        }
+        box.innerHTML = html;
+        orderForecastData = data;
+    }
+
+    var orderForecastData = null;
+
+    function loadOrderForecast() {
+        fetch(orderForecastUrl, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { return response.json(); })
+            .then(renderOrderForecast)
+            .catch(function (error) { console.log('Order forecast: ', error); });
+    }
+
+    function ofDecide(decision) {
+        if (!orderForecastData || !orderForecastData.action) { return; }
+        var error = document.getElementById('orderForecastError');
+        error.style.display = 'none';
+        fetch("{{ route('web.liveOrder.forecast.decide', $orderDetail->id) }}", {
+            method: 'POST',
+            headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': "{{ csrf_token() }}"},
+            body: JSON.stringify({action_key: orderForecastData.action.key, decision: decision})
+        }).then(function (response) {
+            return response.json().then(function (data) { return {ok: response.ok, data: data}; });
+        }).then(function (result) {
+            if (!result.ok) { error.textContent = result.data.message || 'This could not be saved.'; error.style.display = 'block'; }
+            if (result.data && result.data.trips) { renderOrderForecast(result.data); }
+        }).catch(function (e) { error.textContent = 'This could not be saved.'; error.style.display = 'block'; });
+    }
+
     // ---- Stages: Dispatch starts a trip, finishes its current stage or corrects a stage's times ----
     var orderStagesUrl = "{{ route('web.liveOrder.stages', $orderDetail->id) }}";
     var orderStagesData = null;
@@ -656,6 +735,7 @@
             orderStagesData = result.data;
             renderOrderStages();
             loadOrderTracking();
+            loadOrderForecast();
         }).catch(function (error) { osShow('This could not be saved.'); console.log('Order stages: ', error); });
     }
 
@@ -663,7 +743,8 @@
         stopOrderTracking();
         loadOrderTracking();
         loadOrderStages();
-        orderTrackingTimer = setInterval(loadOrderTracking, 15000);
+        loadOrderForecast();
+        orderTrackingTimer = setInterval(function () { loadOrderTracking(); loadOrderForecast(); }, 15000);
     }
 
     function stopOrderTracking() {

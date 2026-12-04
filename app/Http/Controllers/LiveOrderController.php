@@ -128,6 +128,45 @@ class LiveOrderController extends Controller
         return response()->json(app(\App\Services\Wialon\OrderTracking::class)->forOrder($order));
     }
 
+    /** Forecast of a live order against its plan (read only). */
+    public function forecastStatus(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+
+        return response()->json($this->forecastPayload($order));
+    }
+
+    /** The Production Manager approves or rejects the action the forecast proposes. Only the decision is recorded; the schedule is not changed. */
+    public function forecastDecide(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+        abort_unless($this->canApproveForecast(auth()->user()), 403, 'Only the Production Manager can approve or reject an action.');
+        $data = $request->validate(['action_key' => ['required', 'string', 'max:120'], 'decision' => ['required', 'in:approved,rejected'], 'note' => ['nullable', 'string', 'max:250']]);
+
+        $action = app(\App\Services\Stages\TripForecast::class)->forOrder($order)['action'] ?? null;
+        if (! $action || $action['key'] !== $data['action_key']) {
+            return response()->json(['message' => 'This action is no longer proposed; the forecast has changed.'] + $this->forecastPayload($order), 422);
+        }
+        \App\Models\LiveForecastDecision::updateOrCreate(
+            ['order_id' => $order->id, 'action_key' => $action['key']],
+            ['group_company_id' => $order->group_company_id, 'action_text' => $action['text'], 'status' => $data['decision'], 'decided_by' => auth()->id(), 'decided_at' => now(), 'note' => $data['note'] ?? null]
+        );
+
+        return response()->json($this->forecastPayload($order));
+    }
+
+    private function forecastPayload(LiveOrder $order): array
+    {
+        return app(\App\Services\Stages\TripForecast::class)->forOrder($order) + ['canApprove' => $this->canApproveForecast(auth()->user())];
+    }
+
+    private function canApproveForecast($user): bool
+    {
+        return in_array($user->role?->name, (array) config('wialon.forecast.approver_roles', []), true);
+    }
+
     /** The stages of every trip and pump job of a live order (Dispatch screen). */
     public function stagesStatus(Request $request, string $orderId)
     {

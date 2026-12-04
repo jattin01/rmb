@@ -186,6 +186,8 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
         Route::get('live-order/details/{orderId}', 'getOrderDetail')->name('web.liveOrder.details');
         Route::get('live-order/tracking/{orderId}', 'trackingStatus')->whereNumber('orderId')->name('web.liveOrder.tracking');
         Route::get('live-order/stages/{orderId}', 'stagesStatus')->whereNumber('orderId')->name('web.liveOrder.stages');
+        Route::get('live-order/forecast/{orderId}', 'forecastStatus')->whereNumber('orderId')->name('web.liveOrder.forecast');
+        Route::post('live-order/forecast/{orderId}/decide', 'forecastDecide')->whereNumber('orderId')->name('web.liveOrder.forecast.decide');
         Route::post('live-order/stages/{orderId}', 'stagesUpdate')->whereNumber('orderId')->name('web.liveOrder.stages.update');
         Route::get('live-trip/details/{tripId}', 'getTripDetail')->name('web.liveTrip.details');
     });

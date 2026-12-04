@@ -40,6 +40,13 @@ return [
     ],
 
 
+    // Forecast against plan (live order popup). A delay up to this many minutes is on time.
+    'forecast' => [
+        'tolerance_minutes' => (int) env('WIALON_FORECAST_TOLERANCE', 10),
+        // Roles that may approve or reject the action the forecast proposes (the Production Manager).
+        'approver_roles' => ['Manager', 'Head', 'Group Admin'],
+    ],
+
     // Unit-name codes and what they are, for a company that has not chosen yet.
     'default_codes' => [
         'TM'   => 'mixer',   // company truck mixers
