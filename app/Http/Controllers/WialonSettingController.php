@@ -54,7 +54,7 @@ class WialonSettingController extends Controller
             ->when($show === 'issues', fn ($q) => $q->whereNotNull('issue'))
             ->when($show === 'linked', fn ($q) => $q->whereNotNull('vehicle_id'))
             ->when($show === 'unlinked', fn ($q) => $q->whereNull('vehicle_id')->whereIn('code', array_keys($codes) ?: ['']))
-            ->orderByRaw('issue is null')->orderBy('name')->paginate(50)->withQueryString();
+            ->orderByRaw('issue is null')->orderBy('name')->paginate(50)->onEachSide(1)->withQueryString();
 
         // Vehicles not linked to any unit yet, for linking a flagged unit by hand.
         $linkedIds = (clone $live)->whereNotNull('vehicle_id')->get(['vehicle_type', 'vehicle_id'])->groupBy('vehicle_type')->map->pluck('vehicle_id');

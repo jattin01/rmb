@@ -102,6 +102,18 @@ class WialonSettingsPageTest extends TestCase
         $this->actingAs($this->admin)->put(route('settings.wialon.update'), $base + ['plant_radius_m' => 5])->assertSessionHasErrors('plant_radius_m');
     }
 
+    public function test_a_long_units_list_uses_the_apps_pagination_in_a_short_window(): void
+    {
+        for ($i = 1; $i <= 1200; $i++) {
+            WialonUnit::create(['group_company_id' => $this->company, 'wialon_id' => 7000 + $i, 'name' => 'ZZ ' . $i, 'name_key' => 'ZZ-' . $i, 'code' => 'ZZ']);
+        }
+        $html = $this->actingAs($this->admin)->get(route('settings.wialon', ['group_company_id' => $this->company, 'page' => 12]))->assertOk()->getContent();
+        preg_match('/<nav aria-label="Page navigation example">(.*?)<\/nav>/s', $html, $m);
+        $this->assertNotEmpty($m, 'the pagination is drawn');
+        $this->assertStringNotContainsString('<svg', $m[1], 'the default pagination view draws huge svg arrows');
+        $this->assertLessThanOrEqual(11, substr_count($m[1], 'page-item'), 'a window of pages with dots, not every page number');
+    }
+
     public function test_connection_test_and_reading_the_vehicles(): void
     {
         [$a, $b] = $this->mixers(2);
