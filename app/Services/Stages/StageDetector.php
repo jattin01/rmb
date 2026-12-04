@@ -73,8 +73,9 @@ class StageDetector
 
         if (in_array($stage, ['loading', 'qc'], true)) {
             if ($plant && $all(fn ($p) => ! $inside($p, $plant)) && $wasInside($plant)) {
+                // Left the plant while still loading: loading and Plant QC both end at the moment it left (no minute in between).
                 foreach ($stage === 'loading' ? ['loading', 'qc'] : ['qc'] as $s) {
-                    if ($this->stages->finish($trip, $s, $at, LiveTripStageEvent::GPS, $lat, $lng, 'Left the plant')) {
+                    if ($this->stages->finish($trip, $s, $at, LiveTripStageEvent::GPS, $lat, $lng, 'Left the plant', $s === 'loading' && $stage === 'loading' ? 0 : 1)) {
                         $closed[] = $s;
                     }
                 }

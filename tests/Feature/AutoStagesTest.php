@@ -90,6 +90,9 @@ class AutoStagesTest extends TestCase
         $this->assertSame(['loading', 'qc'], $this->check());
         $this->assertSame('travel', TripStages::current($this->trip));
         $this->assertNotNull($this->trip->actual_qc_end);
+        // A truck that left while still loading ends loading and Plant QC at the moment it left: no minute in between.
+        $this->assertEquals($this->trip->actual_loading_end, $this->trip->actual_qc_start);
+        $this->assertEquals($this->trip->actual_loading_end, $this->trip->actual_qc_end);
         // The admin popup shows where the stage came from.
         $row = collect(app(\App\Services\Wialon\OrderTracking::class)->forOrder($this->trip->order)['trucks'])->firstWhere('tripId', $this->trip->id);
         $this->assertSame('On Site Travel', $row['stage']);

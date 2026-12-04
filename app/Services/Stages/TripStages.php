@@ -62,14 +62,14 @@ class TripStages
     }
 
     /** @return bool true when the stage was finished by this call */
-    public function finish(Model $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null): bool
+    public function finish(Model $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null, int $gapMinutes = 1): bool
     {
         $stages = self::stagesOf($trip);
         if (! in_array($stage, $stages, true)) {
             throw new \InvalidArgumentException("Unknown stage {$stage}");
         }
 
-        return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages) {
+        return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages, $gapMinutes) {
             $fresh = $trip::lockForUpdate()->find($trip->id);
             if (! $fresh) {
                 return false;
@@ -89,7 +89,7 @@ class TripStages
 
             $next = $stages[array_search($stage, $stages, true) + 1] ?? null;
             if ($next) {
-                $nextStart = $end->copy()->addMinute();   // as the driver app does
+                $nextStart = $end->copy()->addMinutes($gapMinutes);   // a minute, as the driver app does; none when a truck closes two stages at once
                 $fresh->{"actual_{$next}_start"} = $nextStart;
                 if ($next === 'pouring') {
                     $fresh->actual_delivery_start = $nextStart;
