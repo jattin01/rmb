@@ -169,7 +169,7 @@
 
             function drawMap() {
                 if (!map) { return; }
-                var seen = {}, bounds = new google.maps.LatLngBounds(), focus = new google.maps.LatLngBounds(), anyFocus = false;
+                var seen = {}, bounds = new google.maps.LatLngBounds(), focusPoints = [];
                 data.vehicles.forEach(function (v) {
                     var k = key(v), pos = {lat: v.lat, lng: v.lng};
                     seen[k] = true;
@@ -185,7 +185,7 @@
                     markers[k]._v = v;
                     bounds.extend(pos);
                     // The first view: the vehicles that are reporting now (a unit that stopped reporting long ago can be anywhere).
-                    if (v.live) { focus.extend(pos); anyFocus = true; }
+                    if (v.live) { focusPoints.push(pos); }
                 });
                 Object.keys(markers).forEach(function (k) { if (!seen[k]) { markers[k].setMap(null); delete markers[k]; } });
 
@@ -198,11 +198,24 @@
                     c.addListener('click', function (e) { i.setPosition(e.latLng); i.open(map); });
                     shapes.push(c);
                     bounds.extend({lat: p.lat, lng: p.lng});
-                    focus.extend({lat: p.lat, lng: p.lng}); anyFocus = true;
+                    focusPoints.push({lat: p.lat, lng: p.lng});
                 });
 
                 if (!fitted && data.vehicles.length) {
-                    map.fitBounds(anyFocus ? focus : bounds, 50);
+                    if (focusPoints.length) {
+                        // The first view is where most vehicles are: points farther than 150 km from the middle one (a stray unit, a wrong location) are left out.
+                        var lats = focusPoints.map(function (p) { return p.lat; }).sort(function (a, b) { return a - b; });
+                        var lngs = focusPoints.map(function (p) { return p.lng; }).sort(function (a, b) { return a - b; });
+                        var mid = {lat: lats[Math.floor(lats.length / 2)], lng: lngs[Math.floor(lngs.length / 2)]};
+                        var near = new google.maps.LatLngBounds(), n = 0;
+                        focusPoints.forEach(function (p) {
+                            var km = google.maps.geometry ? google.maps.geometry.spherical.computeDistanceBetween(mid, p) / 1000 : Math.hypot((p.lat - mid.lat) * 111, (p.lng - mid.lng) * 100);
+                            if (km <= 150) { near.extend(p); n++; }
+                        });
+                        map.fitBounds(n ? near : bounds, 50);
+                    } else {
+                        map.fitBounds(bounds, 50);
+                    }
                     fitted = true;
                 }
             }
