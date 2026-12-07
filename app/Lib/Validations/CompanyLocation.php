@@ -21,6 +21,7 @@ class CompanyLocation
             'latitude.required' => 'Please select a valid location'
         ];
         $validator = Validator::make($this->request->all(), [
+                'radius_m' => ['nullable', 'integer', 'min:20', 'max:5000'],
                 'location_code' => [
                     'required',
                     'string',

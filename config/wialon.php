@@ -30,6 +30,14 @@ return [
     // A reported position more than this far ahead of the company clock is a device clock error.
     'future_tolerance_minutes' => (int) env('WIALON_FUTURE_TOLERANCE_MINUTES', 5),
 
+    // Geofence of a plant / project site: a circle of this radius around its saved location, when the place has no radius of its own
+    // (same values as the Cash Order app). A company can set its own defaults in Settings > GPS (Wialon).
+    'stages' => [
+        'plant_radius_m' => (int) env('WIALON_STAGES_PLANT_M', 300),
+        'site_radius_m'  => (int) env('WIALON_STAGES_SITE_M', 200),
+        'points'         => (int) env('WIALON_STAGES_POINTS', 2),
+    ],
+
     // Unit-name codes and what they are, for a company that has not chosen yet.
     'default_codes' => [
         'TM'   => 'mixer',   // company truck mixers

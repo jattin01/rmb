@@ -328,6 +328,7 @@ class CustomerController extends Controller
                 $site->name = $request->site_name;
                 $site->address = $request->site_address;
                 $site->latitude = $request->latitude;
+                $site->radius_m = $request->filled('radius_m') ? (int) $request->radius_m : null;
 		$site->longitude = $request->longitude;
                 $site->status = $request->input('site_status', 'Inactive');
                 $site->save();
@@ -340,6 +341,7 @@ class CustomerController extends Controller
                 $site->name = $request->site_name;
                 $site->address = $request->site_address;
                 $site->latitude = $request->latitude;
+                $site->radius_m = $request->filled('radius_m') ? (int) $request->radius_m : null;
 		$site->longitude = $request->longitude;
 		$site->is_default = 1;
                 $site->status = $request->input('site_status', 'Inactive');

@@ -179,6 +179,7 @@ class CustomerProjectSiteController extends Controller
                 $site->address = $request->site_address;
                 $site->latitude = $request->latitude;
                 $site->longitude = $request->longitude;
+                $site->radius_m = $request->filled('radius_m') ? max(20, min(5000, (int) $request->radius_m)) : null;
                 $site->status = $request->input('site_status', 'Inactive');
                 $site->save();
             } else {
@@ -191,6 +192,7 @@ class CustomerProjectSiteController extends Controller
                 $site->address = $request->site_address;
                 $site->latitude = $request->latitude;
                 $site->longitude = $request->longitude;
+                $site->radius_m = $request->filled('radius_m') ? max(20, min(5000, (int) $request->radius_m)) : null;
                 $site->status = $request->input('site_status', 'Inactive');
                 $site->save();
             }

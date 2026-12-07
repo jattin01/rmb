@@ -11,7 +11,7 @@ class CustomerProjectSite extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'cust_project_id','name', 'address', 'latitude', 'longitude', 'is_default', 'company_location_id'
+        'cust_project_id','name', 'address', 'latitude', 'longitude', 'is_default', 'company_location_id', 'radius_m'
     ];
    
     protected $hidden = ['deleted_at'];

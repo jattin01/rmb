@@ -93,6 +93,32 @@ class OrderTrackingTest extends TestCase
         $this->assertNull($byTruck['TM-987654']['stage']);
     }
 
+    public function test_the_answer_has_the_geofence_of_the_plant_and_the_site_with_their_radius(): void
+    {
+        if (! $this->order->company_location_id || ! $this->order->site_id) {
+            $this->markTestSkipped('Needs a live order with a plant location and a project site.');
+        }
+        \App\Models\CompanyLocation::withoutGlobalScopes()->where('id', $this->order->company_location_id)->update(['latitude' => 25.2, 'longitude' => 55.3, 'radius_m' => 250]);
+        \App\Models\CustomerProjectSite::withoutGlobalScopes()->where('id', $this->order->site_id)->update(['latitude' => 25.3, 'longitude' => 55.4, 'radius_m' => null]);
+
+        // No default of the company: the config default for the site (200 m); the plant has its own 250 m.
+        $json = $this->actingAs($this->admin)->getJson(route('web.liveOrder.tracking', $this->order->id))->assertOk()->json();
+        $by = collect($json['geofences'])->keyBy('kind');
+        $this->assertSame(250, $by['plant']['radius']);
+        $this->assertSame(200, $by['site']['radius']);
+        $this->assertEqualsWithDelta(25.3, $by['site']['lat'], 0.0001);
+
+        // The company's own default for sites.
+        WialonSetting::create(['group_company_id' => 1, 'token' => 't', 'enabled' => true, 'site_radius_m' => 120]);
+        $json = $this->actingAs($this->admin)->getJson(route('web.liveOrder.tracking', $this->order->id))->json();
+        $this->assertSame(120, collect($json['geofences'])->firstWhere('kind', 'site')['radius']);
+
+        // A place without a location has no geofence.
+        \App\Models\CustomerProjectSite::withoutGlobalScopes()->where('id', $this->order->site_id)->update(['latitude' => null, 'longitude' => null]);
+        $json = $this->actingAs($this->admin)->getJson(route('web.liveOrder.tracking', $this->order->id))->json();
+        $this->assertSame(['plant'], array_column($json['geofences'], 'kind'));
+    }
+
     public function test_a_user_without_access_to_the_orders_company_is_refused(): void
     {
         $other = DB::table('group_companies')->where('id', '!=', 1)->value('id');

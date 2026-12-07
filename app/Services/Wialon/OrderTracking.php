@@ -65,7 +65,28 @@ class OrderTracking
         return [
             'order' => ['id' => (int) $order->id, 'orderNo' => $order->order_no],
             'serverTime' => $now->format('Y-m-d H:i:s'), 'silentMinutes' => $silent, 'trucks' => $rows,
+            'geofences' => $this->geofences($order),
         ];
+    }
+
+    /**
+     * The circular geofences of the order's plant and project site: the saved location and a radius
+     * (the place's own radius, else the company's default, else the config default).
+     *
+     * @return array<int, array{kind: string, name: string, lat: float, lng: float, radius: int}>
+     */
+    public function geofences(LiveOrder $order): array
+    {
+        $settings = WialonSetting::forCompany((int) $order->group_company_id);
+        $out = [];
+        foreach ([['plant', $order->company_location, $settings?->plant_radius_m ?: config('wialon.stages.plant_radius_m'), fn ($p) => $p->site_name ?: $p->location],
+                  ['site', $order->customer_site, $settings?->site_radius_m ?: config('wialon.stages.site_radius_m'), fn ($p) => $p->name]] as [$kind, $place, $default, $label]) {
+            if ($place && is_numeric($place->latitude) && is_numeric($place->longitude) && (float) $place->latitude != 0.0) {
+                $out[] = ['kind' => $kind, 'name' => (string) $label($place), 'lat' => (float) $place->latitude, 'lng' => (float) $place->longitude, 'radius' => (int) ($place->radius_m ?: $default)];
+            }
+        }
+
+        return $out;
     }
 
     /** The trip a truck is on now (started, not back), else its next planned one, else the last. */

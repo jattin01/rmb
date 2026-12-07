@@ -162,6 +162,7 @@ class Customer
                 'latitude' => [
                     'required'
                 ],
+                'radius_m' => ['nullable', 'integer', 'min:20', 'max:5000'],
                 'company_location_id' => [
                     'required',
                     'numeric',

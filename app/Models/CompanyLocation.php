@@ -10,7 +10,7 @@ class CompanyLocation extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['group_company_id','location', 'site_name', 'contact_person', 'email', 'phone', 'country', 'province', 'status'];
+    protected $fillable = ['group_company_id','location', 'site_name', 'contact_person', 'email', 'phone', 'country', 'province', 'status', 'radius_m'];
    
     protected $hidden = ['deleted_at'];
 

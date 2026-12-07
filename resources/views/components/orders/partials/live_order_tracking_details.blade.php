@@ -20,7 +20,8 @@
 
                 <div id="orderTracking" style="margin-top: 1.75rem;">
                     <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Trucks on this order</p>
-                    <p id="orderTrackingNote" style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">GPS position from Wialon, refreshed every 15 seconds.</p>
+                    <p id="orderTrackingNote" style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">GPS position from Wialon, refreshed every 15 seconds. On the map: the plant geofence (orange circle), the site geofence (green circle) and the trucks of this order.</p>
+                    <div id="orderGeofenceButtons" style="display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem;"></div>
                     <div class="table-responsive">
                         <table class="table general-table">
                             <thead>
@@ -473,7 +474,61 @@
         return Math.floor(hours / 24) + ' days ago';
     }
 
+    // ---- Geofences of the order's plant and project site: a circle around each saved location ----
+    var geofenceShapes = [];
+    var geofenceFitted = false;
+    var GEOFENCE_COLORS = {plant: '#d97706', site: '#0f766e'};
+
+    var geofenceTries = 0;
+
+    function drawGeofences(geofences) {
+        if (!map || typeof google === 'undefined') {
+            // The map is created a moment after the popup opens: try again shortly.
+            if (geofenceTries++ < 15) { setTimeout(function () { drawGeofences(geofences); }, 700); }
+            return;
+        }
+        geofenceShapes.forEach(function (shape) { shape.setMap(null); });
+        geofenceShapes = [];
+        var bounds = new google.maps.LatLngBounds();
+        (geofences || []).forEach(function (g) {
+            var color = GEOFENCE_COLORS[g.kind] || '#555';
+            var circle = new google.maps.Circle({
+                map: map, center: {lat: g.lat, lng: g.lng}, radius: g.radius,
+                strokeColor: color, strokeOpacity: 0.9, strokeWeight: 2, fillColor: color, fillOpacity: 0.15, clickable: true
+            });
+            var info = new google.maps.InfoWindow({content: '<strong>' + otEscape((g.kind === 'plant' ? 'Plant: ' : 'Site: ') + g.name) + '</strong><br>Geofence radius ' + g.radius + ' m'});
+            circle.addListener('click', function (event) { info.setPosition(event.latLng); info.open(map); });
+            geofenceShapes.push(circle);
+            bounds.union(circle.getBounds());
+        });
+        var buttons = document.getElementById('orderGeofenceButtons');
+        if (buttons) {
+            buttons.innerHTML = geofenceShapes.length
+                ? (geofences || []).map(function (g, i) {
+                    return '<button type="button" class="btn export-btn btn-sm" onclick="zoomGeofence(' + i + ')">' + (g.kind === 'plant' ? 'Plant' : 'Site') + ' geofence: ' + otEscape(g.name) + ' (' + g.radius + ' m)</button>';
+                }).join('') + '<button type="button" class="btn export-btn btn-sm" onclick="zoomGeofence(-1)">Show all</button>'
+                : '';
+        }
+        if (geofenceShapes.length && !geofenceFitted) {
+            geofenceFitted = true;
+            // The popup has just opened: let the map take its size first, then show both geofences.
+            setTimeout(function () {
+                google.maps.event.trigger(map, 'resize');
+                map.fitBounds(bounds, 40);
+            }, 600);
+        }
+    }
+
+    // Zoom the map to one geofence (or to all of them).
+    function zoomGeofence(index) {
+        if (!map || !geofenceShapes.length) { return; }
+        var bounds = new google.maps.LatLngBounds();
+        geofenceShapes.forEach(function (shape, i) { if (index < 0 || i === index) { bounds.union(shape.getBounds()); } });
+        map.fitBounds(bounds, 40);
+    }
+
     function renderOrderTracking(data) {
+        drawGeofences(data.geofences);
         var body = document.getElementById('orderTrackingRows');
         if (!body) { return; }
         if (!data.trucks.length) {
