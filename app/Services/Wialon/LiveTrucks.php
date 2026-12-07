@@ -54,18 +54,40 @@ class LiveTrucks
                 'stage' => $trip['stage'] ?? null, 'plannedStart' => $trip['plannedStart'] ?? null,
             ];
         }
+        // Mixers and pumps that are not on the map: no Wialon unit linked, or linked but no position yet.
+        $onMap = [];
+        foreach ($units as $u) {
+            if ($u->last_lat !== null && $u->last_lng !== null && (float) $u->last_lat != 0.0) {
+                $onMap[$u->vehicle_type . ':' . $u->vehicle_id] = true;
+            }
+        }
+        $linkedIds = $units->map(fn ($u) => $u->vehicle_type . ':' . $u->vehicle_id)->flip();
+        $others = [];
+        foreach ([['mixer', TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->get(['id', 'truck_name'])->map(fn ($m) => [(int) $m->id, (string) $m->truck_name])],
+                  ['pump', Pump::withoutGlobalScopes()->where('group_company_id', $companyId)->get(['id', 'pump_name'])->map(fn ($p) => [(int) $p->id, (string) $p->pump_name])]] as [$type, $list]) {
+            foreach ($list as [$id, $name]) {
+                $linked = isset($linkedIds[$type . ':' . $id]);
+                if (isset($onMap[$type . ':' . $id]) || $name === '') {
+                    continue;
+                }
+                $others[] = ['type' => $type, 'name' => $name, 'linked' => $linked, 'status' => ($trips[$type . ':' . $id]['status'] ?? 'free')];
+            }
+        }
+        usort($others, fn ($a, $b) => [$a['linked'] ? 1 : 0, $a['type'], $a['name']] <=> [$b['linked'] ? 1 : 0, $b['type'], $b['name']]);
+
         usort($vehicles, fn ($a, $b) => [$a['status'] === 'on_trip' ? 0 : ($a['status'] === 'later' ? 1 : 2), $a['name']] <=> [$b['status'] === 'on_trip' ? 0 : ($b['status'] === 'later' ? 1 : 2), $b['name']]);
 
         $count = fn (callable $f) => count(array_filter($vehicles, $f));
 
         return [
             'serverTime' => $now->format('Y-m-d H:i:s'), 'silentMinutes' => $silent,
-            'vehicles' => $vehicles,
+            'vehicles' => $vehicles, 'others' => $others,
             'places' => $this->places($companyId, $trips),
             'counts' => [
                 'all' => count($vehicles), 'live' => $count(fn ($v) => $v['live']), 'on_trip' => $count(fn ($v) => $v['status'] === 'on_trip'),
                 'later' => $count(fn ($v) => $v['status'] === 'later'), 'free' => $count(fn ($v) => $v['status'] === 'free'),
                 'not_live' => $count(fn ($v) => ! $v['live']),
+                'not_linked' => count(array_filter($others, fn ($o) => ! $o['linked'])), 'no_position' => count(array_filter($others, fn ($o) => $o['linked'])),
             ],
         ];
     }

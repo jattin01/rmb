@@ -21,6 +21,16 @@
         .lt-table tbody tr { cursor: pointer; }
         .lt-table tbody tr:hover { background: #f7f7f5; }
         .lt-status { font-weight: 600; }
+        .lt-gps { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: 12px; font-weight: 600; }
+        .lt-gps.ok { background: #d9f2e8; color: #0b7a58; }
+        .lt-gps.wait { background: #fff3cd; color: #8a6100; }
+        .lt-gps.no { background: #f8d7da; color: #a12a35; }
+        .lt-search { max-width: 260px; margin-bottom: 1rem; }
+        .lt-pager { display: flex; justify-content: center; align-items: center; gap: .35rem; margin-top: 1.2rem; flex-wrap: wrap; }
+        .lt-pager .lt-pg { min-width: 36px; height: 36px; padding: 0 .6rem; border-radius: 10px; border: 1px solid #dcdcd8; background: #fff; color: #444; font-size: 13px; cursor: pointer; }
+        .lt-pager .lt-pg.on { background: #0f9d74; border-color: #0f9d74; color: #fff; }
+        .lt-pager .lt-pg:disabled { opacity: .4; cursor: default; }
+        .lt-pager .lt-info { font-size: 12.5px; color: #777; margin: 0 .6rem; }
         @media (max-width: 767px) {
             .lt-card .lt-inner { padding: 1.1rem 1rem; }
             #liveTrucksMap { height: 360px; }
@@ -58,6 +68,7 @@
                             <div class="lt-stat"><b id="ltCountTrip" style="color:#7c3aed;">0</b><span>On a trip</span></div>
                             <div class="lt-stat"><b id="ltCountLater" style="color:#d97706;">0</b><span>Later today</span></div>
                             <div class="lt-stat"><b id="ltCountFree" style="color:#0284c7;">0</b><span>Free</span></div>
+                            <div class="lt-stat"><b id="ltCountNoGps" style="color:#a12a35;">0</b><span>Not linked to a GPS unit</span></div>
                         </div>
                     </div>
                 </div>
@@ -88,17 +99,20 @@
                             <span class="lt-pill" data-filter="later">Later today</span>
                             <span class="lt-pill" data-filter="free">Free</span>
                             <span class="lt-pill" data-filter="not_live">Not live</span>
+                            <span class="lt-pill" data-filter="not_linked">Not linked to a GPS unit</span>
                         </div>
+                        <input type="text" id="ltSearch" class="form-control lt-search" placeholder="Search a vehicle">
                         <div class="table-responsive">
                             <table class="table general-table lt-table">
                                 <thead>
-                                    <tr><th>Vehicle</th><th>Status</th><th>Order</th><th>Stage</th><th>Speed</th><th>Last seen</th></tr>
+                                    <tr><th>Vehicle</th><th>GPS</th><th>Status</th><th>Order</th><th>Stage</th><th>Speed</th><th>Last seen</th></tr>
                                 </thead>
                                 <tbody id="ltRows">
-                                    <tr><td colspan="6" class="text-muted">Loading...</td></tr>
+                                    <tr><td colspan="7" class="text-muted">Loading...</td></tr>
                                 </tbody>
                             </table>
                         </div>
+                        <div class="lt-pager" id="ltPager"></div>
                     </div>
                 </div>
             </div>
@@ -146,25 +160,62 @@
                 document.getElementById('ltCountTrip').textContent = c.on_trip;
                 document.getElementById('ltCountLater').textContent = c.later;
                 document.getElementById('ltCountFree').textContent = c.free;
+                document.getElementById('ltCountNoGps').textContent = c.not_linked || 0;
                 document.getElementById('ltUpdated').textContent = '· updated ' + data.serverTime.slice(11, 19);
             }
 
+            var PAGE = 25, page = 1, query = '';
             function visible(v) {
                 if (filter === 'all') { return true; }
                 if (filter === 'not_live') { return !v.live; }
                 return v.status === filter;
             }
+            function gpsBadge(v) {
+                if (v.onMap) { return '<span class="lt-gps ok">Linked</span>'; }
+                if (v.linked) { return '<span class="lt-gps wait">Linked, no position yet</span>'; }
+                return '<span class="lt-gps no">Not linked</span>';
+            }
+            function listRows() {
+                var rows = data.vehicles.map(function (v) { v.onMap = true; v.linked = true; return v; })
+                    .concat((data.others || []).map(function (o) { o.onMap = false; return o; }));
+                var q = query.trim().toLowerCase();
+                return rows.filter(function (v) {
+                    if (q && v.name.toLowerCase().indexOf(q) === -1) { return false; }
+                    if (filter === 'not_linked') { return !v.linked; }
+                    if (!v.onMap) { return filter === 'all'; }
+                    return visible(v);
+                });
+            }
+            function drawPager(total, pages) {
+                var el = document.getElementById('ltPager');
+                if (pages <= 1) { el.innerHTML = total ? '<span class="lt-info">' + total + ' vehicles</span>' : ''; return; }
+                var html = '<button class="lt-pg" data-p="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '><i class="fa fa-angle-left"></i></button>';
+                var from = Math.max(1, page - 2), to = Math.min(pages, page + 2);
+                if (from > 1) { html += '<button class="lt-pg" data-p="1">1</button>' + (from > 2 ? '<span class="lt-info">...</span>' : ''); }
+                for (var i = from; i <= to; i++) { html += '<button class="lt-pg' + (i === page ? ' on' : '') + '" data-p="' + i + '">' + i + '</button>'; }
+                if (to < pages) { html += (to < pages - 1 ? '<span class="lt-info">...</span>' : '') + '<button class="lt-pg" data-p="' + pages + '">' + pages + '</button>'; }
+                html += '<button class="lt-pg" data-p="' + (page + 1) + '"' + (page === pages ? ' disabled' : '') + '><i class="fa fa-angle-right"></i></button>';
+                html += '<span class="lt-info">' + total + ' vehicles</span>';
+                el.innerHTML = html;
+            }
 
             function drawTable() {
-                var rows = data.vehicles.filter(visible);
+                var all = listRows(), pages = Math.max(1, Math.ceil(all.length / PAGE));
+                if (page > pages) { page = pages; }
+                var rows = all.slice((page - 1) * PAGE, page * PAGE);
                 document.getElementById('ltRows').innerHTML = rows.length ? rows.map(function (v) {
-                    return '<tr data-key="' + esc(key(v)) + '"><td><strong>' + esc(v.name) + '</strong> <span class="text-muted small">· ' + (v.type === 'pump' ? 'pump' : 'mixer') + '</span></td>'
+                    var name = '<td><strong>' + esc(v.name) + '</strong> <span class="text-muted small">· ' + (v.type === 'pump' ? 'pump' : 'mixer') + '</span></td>';
+                    if (!v.onMap) {
+                        return '<tr>' + name + '<td>' + gpsBadge(v) + '</td><td>' + (v.status === 'free' ? '<span class="text-muted">-</span>' : '<span class="lt-status" style="color:' + COLORS[v.status] + ';">' + esc(LABELS[v.status] || '') + '</span>') + '</td><td colspan="4" class="text-muted">' + (v.linked ? 'No GPS position yet' : 'No GPS unit linked (Settings > GPS)') + '</td></tr>';
+                    }
+                    return '<tr data-key="' + esc(key(v)) + '">' + name + '<td>' + gpsBadge(v) + '</td>'
                         + '<td><span class="lt-status" style="color:' + colorOf(v) + ';">' + esc(statusText(v)) + '</span></td>'
                         + '<td>' + (v.orderNo ? esc(v.orderNo) + ' <span class="text-muted small">trip ' + esc(v.trip) + '</span>' : '<span class="text-muted">-</span>') + '</td>'
                         + '<td>' + (v.stage ? esc(v.stage) : '<span class="text-muted">-</span>') + '</td>'
                         + '<td>' + (v.speedKmh !== null ? v.speedKmh + ' km/h' : '-') + '</td>'
                         + '<td>' + (v.recordedAt ? esc(v.recordedAt.slice(11, 16)) + ' <span class="text-muted small">' + esc(ago(v.ageSeconds)) + '</span>' : '-') + '</td></tr>';
-                }).join('') : '<tr><td colspan="6" class="text-muted">No vehicles in this list.</td></tr>';
+                }).join('') : '<tr><td colspan="7" class="text-muted">No vehicles in this list.</td></tr>';
+                drawPager(all.length, pages);
             }
 
             function drawMap() {
@@ -181,7 +232,7 @@
                         markers[k] = new google.maps.Marker({position: pos, map: map, title: v.name, icon: icon(v)});
                         markers[k].addListener('click', function () { openInfo(k); });
                     }
-                    markers[k].setVisible(visible(v));
+                    markers[k].setVisible(filter !== 'not_linked' && visible(v));
                     markers[k]._v = v;
                     bounds.extend(pos);
                     // The first view: the vehicles that are reporting now (a unit that stopped reporting long ago can be anywhere).
@@ -238,8 +289,16 @@
                 var pill = e.target.closest('.lt-pill');
                 if (!pill) { return; }
                 filter = pill.getAttribute('data-filter');
+                page = 1;
                 [].forEach.call(document.querySelectorAll('#ltPills .lt-pill'), function (p) { p.classList.toggle('on', p === pill); });
                 render();
+            });
+            document.getElementById('ltSearch').addEventListener('input', function () { query = this.value; page = 1; drawTable(); });
+            document.getElementById('ltPager').addEventListener('click', function (e) {
+                var b = e.target.closest('button[data-p]');
+                if (!b || b.disabled) { return; }
+                page = parseInt(b.getAttribute('data-p'), 10);
+                drawTable();
             });
             document.getElementById('ltRows').addEventListener('click', function (e) {
                 var tr = e.target.closest('tr[data-key]');

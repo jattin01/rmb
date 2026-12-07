@@ -92,6 +92,12 @@ class LiveTrucksTest extends TestCase
         $this->assertSame(1, $json['counts']['not_live']);
         $this->assertSame(1, $json['counts']['on_trip']);
 
+        // The vehicles with no GPS unit are in the list too, marked as not linked; the four above are not.
+        $others = collect($json['others']);
+        $this->assertSame($json['counts']['not_linked'], $others->where('linked', false)->count());
+        $this->assertGreaterThan(0, $others->where('linked', false)->count());
+        $this->assertNotContains($running->truck_name, $others->pluck('name')->all());
+
         // The plants are drawn, and the site of the order that has a vehicle on a trip.
         $kinds = collect($json['places'])->pluck('kind')->unique()->values()->all();
         if ($this->order->customer_site && is_numeric($this->order->customer_site->latitude)) {
@@ -104,6 +110,6 @@ class LiveTrucksTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('web.liveTrucks'))->assertOk()->assertSee('Live Trucks')->assertSee('liveTrucksMap');
         CompanyLocation::query()->count();   // the feed answers even with no units at all
-        $this->actingAs($this->admin)->getJson(route('web.liveTrucks.feed'))->assertOk()->assertJsonStructure(['vehicles', 'places', 'counts']);
+        $this->actingAs($this->admin)->getJson(route('web.liveTrucks.feed'))->assertOk()->assertJsonStructure(['vehicles', 'others', 'places', 'counts']);
     }
 }
