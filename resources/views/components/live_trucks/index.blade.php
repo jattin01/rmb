@@ -184,7 +184,8 @@
                     markers[k].setVisible(visible(v));
                     markers[k]._v = v;
                     bounds.extend(pos);
-                    if (v.status !== 'free') { focus.extend(pos); anyFocus = true; }
+                    // The first view: the vehicles that are reporting now (a unit that stopped reporting long ago can be anywhere).
+                    if (v.live) { focus.extend(pos); anyFocus = true; }
                 });
                 Object.keys(markers).forEach(function (k) { if (!seen[k]) { markers[k].setMap(null); delete markers[k]; } });
 
@@ -197,7 +198,7 @@
                     c.addListener('click', function (e) { i.setPosition(e.latLng); i.open(map); });
                     shapes.push(c);
                     bounds.extend({lat: p.lat, lng: p.lng});
-                    if (p.kind === 'site') { focus.extend({lat: p.lat, lng: p.lng}); anyFocus = true; }
+                    focus.extend({lat: p.lat, lng: p.lng}); anyFocus = true;
                 });
 
                 if (!fitted && data.vehicles.length) {
