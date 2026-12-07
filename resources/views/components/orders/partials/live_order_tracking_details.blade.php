@@ -140,18 +140,12 @@
 
                 <div class="row justify-content-center mt-sm-5 mt-3">
                     <div class="col-md-9 col-12">
-                        <div class="row">
-                            <div class="col-md-4 col-6">
-                                <button type="button" class="btn cancel-btn btn-block">Cancel</button>
-
-                            </div>
+                        {{-- Cancel and Re-schedule had no action behind them: only what works is shown. --}}
+                        <div class="row justify-content-center">
                             <div class="col-md-4 col-6">
                                 <a href="/edit/live-schedule/{{{$orderDetail -> id}}}">
                                     <button type="button" class="btn edit-btn btn-block">Edit</button>
                                 </a>
-                            </div>
-                            <div class="col-md-4 col-6 mt-sm-0 mt-3">
-                                <button type="button" class="btn apply-btn btn-block">Re-schedule</button>
                             </div>
                         </div>
                     </div>

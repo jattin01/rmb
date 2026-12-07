@@ -119,6 +119,14 @@ class OrderTrackingTest extends TestCase
         $this->assertSame(['plant'], array_column($json['geofences'], 'kind'));
     }
 
+    public function test_the_popup_shows_only_buttons_that_work(): void
+    {
+        $html = (string) ($this->actingAs($this->admin)->getJson(route('web.liveOrder.details', $this->order->id))->assertOk()->json('html') ?? '');
+        $this->assertStringContainsString('edit-btn', $html);
+        $this->assertStringNotContainsString('cancel-btn', $html, 'Cancel had no action behind it');
+        $this->assertStringNotContainsString('>Re-schedule<', $html, 'Re-schedule had no action behind it');
+    }
+
     public function test_a_user_without_access_to_the_orders_company_is_refused(): void
     {
         $other = DB::table('group_companies')->where('id', '!=', 1)->value('id');
