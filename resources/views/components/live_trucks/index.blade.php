@@ -99,6 +99,7 @@
                             <span class="lt-pill" data-filter="later">Later today</span>
                             <span class="lt-pill" data-filter="free">Free</span>
                             <span class="lt-pill" data-filter="not_live">Not live</span>
+                            <span class="lt-pill" data-filter="linked">Linked to a GPS unit</span>
                             <span class="lt-pill" data-filter="not_linked">Not linked to a GPS unit</span>
                         </div>
                         <input type="text" id="ltSearch" class="form-control lt-search" placeholder="Search a vehicle">
@@ -166,7 +167,7 @@
 
             var PAGE = 25, page = 1, query = '';
             function visible(v) {
-                if (filter === 'all') { return true; }
+                if (filter === 'all' || filter === 'linked') { return true; }
                 if (filter === 'not_live') { return !v.live; }
                 return v.status === filter;
             }
@@ -182,6 +183,7 @@
                 return rows.filter(function (v) {
                     if (q && v.name.toLowerCase().indexOf(q) === -1) { return false; }
                     if (filter === 'not_linked') { return !v.linked; }
+                    if (filter === 'linked') { return v.linked; }
                     if (!v.onMap) { return filter === 'all'; }
                     return visible(v);
                 });
