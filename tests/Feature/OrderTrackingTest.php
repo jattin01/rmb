@@ -69,7 +69,8 @@ class OrderTrackingTest extends TestCase
         $trips = LiveOrderSchedule::where('order_id', $this->order->id)->where('status', 'Active')->orderBy('trip')->take(5)->get();
         $names = [$live->truck_name, $old->truck_name, $noUnit->truck_name, 'TM-987654', $live->truck_name];   // the 5th trip is a second trip of the first truck
         foreach ($trips as $i => $trip) {
-            $trip->forceFill(['transit_mixer' => $names[$i], 'transit_mixer_id' => null, 'actual_loading_start' => null, 'actual_travel_start' => null, 'actual_return_end' => null])->save();
+            $trip->forceFill(['transit_mixer' => $names[$i], 'transit_mixer_id' => null, 'actual_loading_start' => null, 'actual_travel_start' => null, 'actual_return_end' => null,
+                'planned_loading_start' => $now->copy()->subMinutes(10), 'planned_return_end' => $now->copy()->addMinutes(100)])->save();   // running now: its position is shown
         }
         // The first truck's second trip is the one on the road now.
         $trips[4]->forceFill(['actual_loading_start' => $now->copy()->subMinutes(30), 'actual_travel_start' => $now->copy()->subMinutes(10)])->save();
@@ -91,6 +92,37 @@ class OrderTrackingTest extends TestCase
         $this->assertNull($byTruck[$noUnit->truck_name]['lat']);
         $this->assertSame('no_truck', $byTruck['TM-987654']['state']);
         $this->assertNull($byTruck['TM-987654']['stage']);
+    }
+
+    public function test_a_truck_position_is_shown_only_for_a_trip_that_is_running_or_about_to_run(): void
+    {
+        [$a, $b, $c, $d] = $this->mixers(4);
+        WialonSetting::create(['group_company_id' => 1, 'token' => 't', 'enabled' => true, 'silent_minutes' => 5]);
+        $now = ScheduleClock::now();
+        foreach ([$a, $b, $c, $d] as $i => $m) {
+            $this->unit(9400 + $i, $m, $now->copy()->subSeconds(20));   // all four are reporting right now
+        }
+        $trips = LiveOrderSchedule::where('order_id', $this->order->id)->where('status', 'Active')->orderBy('trip')->take(4)->get();
+        $plan = [
+            [$a, ['planned_loading_start' => $now->copy()->addDays(300), 'planned_return_end' => $now->copy()->addDays(300)->addHours(2)], 'scheduled'],   // another day
+            [$b, ['planned_loading_start' => $now->copy()->subHours(30), 'planned_return_end' => $now->copy()->subHours(28)], 'past'],                       // its time has passed
+            [$c, ['planned_loading_start' => $now->copy()->subHours(5), 'planned_return_end' => $now->copy()->subHours(3), 'actual_return_end' => $now->copy()->subHours(3)], 'done'],
+            [$d, ['planned_loading_start' => $now->copy()->addMinutes(60), 'planned_return_end' => $now->copy()->addMinutes(180)], 'live'],                   // about to run
+        ];
+        foreach ($trips as $i => $trip) {
+            $trip->forceFill(array_merge(['transit_mixer' => $plan[$i][0]->truck_name, 'transit_mixer_id' => null, 'actual_loading_start' => null, 'actual_return_end' => null], $plan[$i][1]))->save();
+        }
+
+        $by = collect($this->actingAs($this->admin)->getJson(route('web.liveOrder.tracking', $this->order->id))->assertOk()->json('trucks'))->keyBy('truck');
+        foreach ($plan as [$mixer, , $state]) {
+            $this->assertSame($state, $by[$mixer->truck_name]['state'], $mixer->truck_name);
+            if ($state === 'live') {
+                $this->assertNotNull($by[$mixer->truck_name]['lat']);
+            } else {
+                $this->assertNull($by[$mixer->truck_name]['lat'], 'no position for ' . $state);
+            }
+        }
+        $this->assertNotNull($by[$a->truck_name]['plannedStart'], 'a scheduled trip shows when it is planned');
     }
 
     public function test_the_answer_has_the_geofence_of_the_plant_and_the_site_with_their_radius(): void

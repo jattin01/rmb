@@ -9,6 +9,7 @@ use App\Models\LiveOrderSchedule;
 use App\Models\TransitMixer;
 use App\Models\WialonSetting;
 use App\Models\WialonUnit;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,7 +18,12 @@ use Illuminate\Support\Collection;
  *
  * A truck is found by its trip's mixer id or, as live trips often hold only the name, by the
  * company's mixer with the same name; its unit is the one linked to that mixer (by name).
- * state: live | not_live | no_position | no_unit | no_truck
+ * state: live | not_live | no_position | no_unit | no_truck | scheduled | done | past
+ *
+ * A truck's GPS position is shown only for a trip that is running or about to run (the same window the position
+ * poller follows: from `follow_lead_minutes` before its planned loading until it is back). A trip of another day
+ * is "scheduled" (with its planned start), a trip that is back is "done", one whose time has passed without
+ * starting is "past": the truck's position today says nothing about this order.
  */
 class OrderTracking
 {
@@ -40,14 +46,18 @@ class OrderTracking
                 ? TransitMixer::withoutGlobalScopes()->find($trip->transit_mixer_id)
                 : $mixers->get(VehicleSync::nameKey((string) $trip->transit_mixer));
             $unit = $vehicle ? $units->get($vehicle->id) : null;
+            $window = $this->window($trip, $now);
 
             $row = [
                 'tripId' => (int) $trip->id, 'trip' => (int) $trip->trip, 'trips' => $truckTrips->count(),
                 'truck' => (string) $trip->transit_mixer, 'driver' => $trip->driver_details?->name,
                 'stage' => FirestoreLocationSink::activity($trip),
                 'state' => 'no_truck', 'lat' => null, 'lng' => null, 'speedKmh' => null, 'recordedAt' => null, 'ageSeconds' => null,
+                'plannedStart' => $trip->planned_loading_start ? Carbon::parse($trip->planned_loading_start)->format('Y-m-d H:i') : null,
             ];
-            if ($vehicle && ! $unit) {
+            if ($window !== 'now') {
+                $row['state'] = $window;   // scheduled | done | past: no position for this order
+            } elseif ($vehicle && ! $unit) {
                 $row['state'] = 'no_unit';
             } elseif ($vehicle && $unit && ! $unit->last_position_at) {
                 $row['state'] = 'no_position';
@@ -87,6 +97,26 @@ class OrderTracking
         }
 
         return $out;
+    }
+
+    /** now | scheduled | done | past: is this trip running or about to run, the way the position poller follows it. */
+    private function window(LiveOrderSchedule $trip, Carbon $now): string
+    {
+        if ($trip->actual_return_end) {
+            return 'done';
+        }
+        if ($trip->actual_loading_start) {
+            return 'now';   // started and not back
+        }
+        $lead = (int) config('wialon.follow_lead_minutes', 120);
+        if ($trip->planned_loading_start && Carbon::parse($trip->planned_loading_start)->gt($now->copy()->addMinutes($lead))) {
+            return 'scheduled';
+        }
+        if ($trip->planned_return_end && Carbon::parse($trip->planned_return_end)->lt($now->copy()->subHours(6))) {
+            return 'past';
+        }
+
+        return 'now';
     }
 
     /** The trip a truck is on now (started, not back), else its next planned one, else the last. */

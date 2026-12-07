@@ -449,8 +449,19 @@
         not_live:    ['Not live', '#b02a37'],
         no_position: ['No position yet', '#6c757d'],
         no_unit:     ['No GPS unit linked', '#b26a00'],
-        no_truck:    ['Truck not found in the Optimizer', '#b26a00']
+        no_truck:    ['Truck not found in the Optimizer', '#b26a00'],
+        scheduled:   ['Scheduled', '#6c757d'],
+        done:        ['Trip finished', '#6c757d'],
+        past:        ['Not run', '#6c757d']
     };
+
+    // "2027-09-01 08:30" -> "01 Sep, 08:30"
+    function otDate(value) {
+        if (!value) { return ''; }
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var d = value.slice(0, 10).split('-');
+        return d[2] + ' ' + months[parseInt(d[1], 10) - 1] + (d[0] !== String(new Date().getFullYear()) ? ' ' + d[0] : '') + ', ' + value.slice(11, 16);
+    }
 
     function otEscape(value) {
         return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -531,6 +542,8 @@
         }
         body.innerHTML = data.trucks.map(function (t) {
             var state = OT_STATES[t.state] || OT_STATES.no_position;
+            if (t.state === 'scheduled') { state = ['Scheduled for ' + otDate(t.plannedStart), state[1]]; }
+            if (t.state === 'past') { state = ['Not run (planned ' + otDate(t.plannedStart) + ')', state[1]]; }
             return '<tr>'
                 + '<td><strong>' + otEscape(t.truck) + '</strong>' + (t.driver ? '<div class="text-muted small">' + otEscape(t.driver) + '</div>' : '') + '</td>'
                 + '<td>' + t.trip + ' <span class="text-muted small">of ' + t.trips + '</span></td>'
