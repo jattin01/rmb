@@ -120,6 +120,7 @@
                     {{-- Stages from GPS --}}
                     <div class="batching-plantaddbox wl-card">
                         <div class="wl-inner">
+                            @if (config('wialon.auto_stages_enabled'))
                             <div class="wl-head">
                                 <p class="wl-title">Stages from GPS</p>
                                 <p class="wl-sub">The stage of a truck trip changes by itself from its position. A stage that is already recorded is never changed by GPS.</p>
@@ -132,13 +133,21 @@
                                 <li>Leaves the site: Return starts. Back at the plant: the trip ends.</li>
                                 <li>Cleaning, and pouring without a GPS pump, are entered by the driver or Dispatch.</li>
                             </ul>
+                            @else
+                            <div class="wl-head">
+                                <p class="wl-title">Geofences</p>
+                                <p class="wl-sub">The default radius of a plant and of a project site. A place with a radius of its own keeps it. Stages change only when the driver or Dispatch records them.</p>
+                            </div>
+                            @endif
                             <div class="wl-grid">
+                                @if (config('wialon.auto_stages_enabled'))
                                 <div class="wl-full">
                                     <label class="wl-toggle">
                                         <input type="checkbox" id="autoStages" name="auto_stages" value="1" @checked(old('auto_stages', $settings->auto_stages))>
                                         <div><b>Change stages from the GPS position</b><span>Off: stages change only when Dispatch records them.</span></div>
                                     </label>
                                 </div>
+                                @endif
                                 <div class="wl-field">
                                     <label class="plant-label">Default plant radius (metres)</label>
                                     <input type="number" name="plant_radius_m" min="20" max="5000" class="form-control" value="{{ old('plant_radius_m', $settings->plant_radius_m) }}" placeholder="{{ config('wialon.stages.plant_radius_m') }}">
@@ -153,6 +162,7 @@
                         </div>
                     </div>
 
+                    @if (config('wialon.auto_stages_enabled'))
                     {{-- Stages nobody updates --}}
                     <div class="batching-plantaddbox wl-card">
                         <div class="wl-inner">
@@ -185,6 +195,8 @@
                             </div>
                         </div>
                     </div>
+
+                    @endif
 
                     {{-- Unit name codes --}}
                     <div class="batching-plantaddbox wl-card">

@@ -39,6 +39,11 @@ Artisan::command('wialon:sync {--company= : Only this company id}', function () 
 })->purpose('Read the Wialon vehicle list and link units to mixers and pumps by name');
 
 Artisan::command('wialon:forward {--company= : Only this company id}', function () {
+    if (! config('wialon.auto_stages_enabled')) {
+        $this->info('Automatic stages are switched off (WIALON_AUTO_STAGES).');
+
+        return;
+    }
     $rows = \App\Models\WialonSetting::where('stage_forward', true)->when($this->option('company'), fn ($q, $id) => $q->where('group_company_id', $id))->get();
     foreach ($rows as $settings) {
         $n = app(\App\Services\Stages\StageForwarder::class)->run($settings);

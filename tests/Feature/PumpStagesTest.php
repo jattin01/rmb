@@ -45,6 +45,7 @@ class PumpStagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['wialon.auto_stages_enabled' => true]);
         $jobRow = LiveOrderPumpSchedule::where('group_company_id', 1)->where('status', 'Active')->get()
             ->first(fn ($j) => LiveOrderSchedule::where('order_id', $j->order_id)->where('status', 'Active')->count() >= 2);
         $order = $jobRow ? LiveOrder::find($jobRow->order_id) : null;

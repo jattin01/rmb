@@ -32,6 +32,7 @@ class StageForwardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['wialon.auto_stages_enabled' => true]);
         $this->order = LiveOrder::where('group_company_id', 1)->whereHas('schedule', fn ($q) => $q->where('status', 'Active'), '>=', 2)->first() ?? new LiveOrder();
         if (! $this->order->exists) {
             $this->markTestSkipped('Needs a live order of company 1 with 2 trips in the local database copy.');

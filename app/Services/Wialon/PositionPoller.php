@@ -75,7 +75,7 @@ class PositionPoller
             }
         }
         // Stages that change by themselves from the new positions, before the live screens are told the stage.
-        if ($settings->auto_stages) {
+        if (config('wialon.auto_stages_enabled') && $settings->auto_stages) {
             $detector = $this->detector ??= app(StageDetector::class);
             foreach ($fresh as $f) {
                 $out['stages'] += count($detector->check($f['trip'], $f['vehicle'], $settings));

@@ -24,6 +24,11 @@ return [
     // A trip's vehicle is followed from this long before its planned loading until it is back.
     'follow_lead_minutes' => (int) env('WIALON_FOLLOW_LEAD_MINUTES', 120),
 
+    // Stages that change by themselves from the GPS position, and stages that move on by themselves after a
+    // tolerance. OFF (default): stages change only when the driver or Dispatch records them. The options are hidden
+    // on Settings > GPS and no detection runs, whatever a company's saved setting says. Switch on: WIALON_AUTO_STAGES=true.
+    'auto_stages_enabled' => (bool) env('WIALON_AUTO_STAGES', false),
+
     // Also publish each new truck position to Firestore for the live screens (needs the Firebase credentials).
     'firestore' => (bool) env('WIALON_FIRESTORE', true),
 

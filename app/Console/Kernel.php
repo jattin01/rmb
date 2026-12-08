@@ -18,7 +18,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('wialon:sync')->cron('*/' . max(1, (int) config('wialon.sync_minutes', 15)) . ' * * * *')->withoutOverlapping();
         $schedule->command('wialon:positions')->everyThirtySeconds()->withoutOverlapping();
         // Stages nobody updated move on by themselves, for the companies that chose it (Settings > GPS (Wialon)).
-        $schedule->command('wialon:forward')->everyThirtySeconds()->withoutOverlapping();
+        if (config('wialon.auto_stages_enabled')) {
+            $schedule->command('wialon:forward')->everyThirtySeconds()->withoutOverlapping();
+        }
     }
 
     /**

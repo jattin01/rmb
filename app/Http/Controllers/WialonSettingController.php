@@ -104,14 +104,18 @@ class WialonSettingController extends Controller
             'host'           => $data['host'] ?? null,
             'enabled'        => $request->boolean('enabled'),
             'silent_minutes' => (int) $data['silent_minutes'],
-            'auto_stages'    => $request->boolean('auto_stages'),
             'plant_radius_m' => $data['plant_radius_m'] ?? null,
             'site_radius_m'  => $data['site_radius_m'] ?? null,
-            'stage_forward'  => $request->boolean('stage_forward'),
-            'stage_tolerance' => collect($data['tolerance'] ?? [])->filter(fn ($v, $k) => $v !== null && $v !== '' && in_array($k, \App\Services\Stages\TripStages::STAGES, true))->map(fn ($v) => (int) $v)->all() ?: null,
-            'forecast_auto'  => $data['forecast_auto'] ?? 'plan',
             'codes'          => $codes ?: null,
         ]);
+        if (config('wialon.auto_stages_enabled')) {
+            $settings->fill([
+                'auto_stages'    => $request->boolean('auto_stages'),
+                'stage_forward'  => $request->boolean('stage_forward'),
+                'stage_tolerance' => collect($data['tolerance'] ?? [])->filter(fn ($v, $k) => $v !== null && $v !== '' && in_array($k, \App\Services\Stages\TripStages::STAGES, true))->map(fn ($v) => (int) $v)->all() ?: null,
+                'forecast_auto'  => $data['forecast_auto'] ?? 'plan',
+            ]);
+        }
         if (filled($data['token'] ?? null)) {
             $settings->token = trim($data['token']);   // a blank token field keeps the saved one
         }

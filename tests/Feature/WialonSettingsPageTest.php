@@ -27,6 +27,7 @@ class WialonSettingsPageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['wialon.auto_stages_enabled' => true]);
         $this->admin = User::find(1);
         if (! $this->admin || ! $this->admin->access_rights->contains('group_company_id', $this->company)) {
             $this->markTestSkipped('Needs user 1 with access to company 1 in the local database copy.');
@@ -168,5 +169,33 @@ class WialonSettingsPageTest extends TestCase
         $unit = WialonUnit::create(['group_company_id' => $other, 'wialon_id' => 7201, 'name' => 'TM-1']);
 
         $this->actingAs($this->admin)->delete(route('settings.wialon.unlink', $unit->id))->assertNotFound();
+    }
+
+    public function test_the_automatic_stage_options_are_hidden_while_the_env_switch_is_off(): void
+    {
+        config(['wialon.auto_stages_enabled' => false]);
+        $this->actingAs($this->admin)->get(route('settings.wialon'))->assertOk()
+            ->assertSee('Geofences')->assertSee('plant_radius_m', false)->assertSee('site_radius_m', false)
+            ->assertDontSee('Change stages from the GPS position')->assertDontSee('Stages that are not updated')
+            ->assertDontSee('name="auto_stages"', false)->assertDontSee('name="stage_forward"', false);
+
+        config(['wialon.auto_stages_enabled' => true]);
+        $this->actingAs($this->admin)->get(route('settings.wialon'))->assertOk()
+            ->assertSee('Change stages from the GPS position')->assertSee('Stages that are not updated');
+    }
+
+    public function test_the_automatic_stage_settings_are_not_saved_while_the_env_switch_is_off(): void
+    {
+        \App\Models\WialonSetting::create(['group_company_id' => $this->company, 'token' => 't', 'enabled' => true, 'auto_stages' => false, 'stage_forward' => false]);
+        config(['wialon.auto_stages_enabled' => false]);
+        $this->actingAs($this->admin)->put(route('settings.wialon.update'), ['group_company_id' => $this->company, 'enabled' => 1, 'silent_minutes' => 5,
+            'auto_stages' => 1, 'stage_forward' => 1, 'tolerance' => ['qc' => 3], 'forecast_auto' => 'count', 'plant_radius_m' => 350, 'site_radius_m' => 250])->assertRedirect();
+
+        $s = \App\Models\WialonSetting::forCompany($this->company);
+        $this->assertFalse((bool) $s->auto_stages);
+        $this->assertFalse((bool) $s->stage_forward);
+        $this->assertNotSame('count', $s->forecast_auto);
+        $this->assertSame(350, (int) $s->plant_radius_m, 'the geofence radii are still saved');
+        $this->assertSame(250, (int) $s->site_radius_m);
     }
 }

@@ -38,6 +38,7 @@ class AutoStagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['wialon.auto_stages_enabled' => true]);
         $order = LiveOrder::where('group_company_id', 1)->whereHas('schedule', fn ($q) => $q->where('status', 'Active'), '>=', 2)->first();
         $groups = TransitMixer::withoutGlobalScopes()->where('group_company_id', 1)->whereNull('deleted_at')->get()->groupBy(fn ($m) => VehicleSync::nameKey($m->truck_name));
         $mixer = $groups->filter(fn ($g, $k) => $k !== '' && $g->count() === 1 && preg_match('/^TM-\d+$/', $k))->map->first()->first();
@@ -216,5 +217,21 @@ class AutoStagesTest extends TestCase
         $out = $poller->run($this->settings->fresh(), []);
         $this->assertSame(0, $out['stages']);
         $this->assertSame('loading', TripStages::current($this->trip->fresh()));
+    }
+
+    public function test_nothing_changes_when_the_env_switch_is_off_even_if_the_company_switched_it_on(): void
+    {
+        config(['wialon.auto_stages_enabled' => false]);
+        $this->assertTrue((bool) $this->settings->fresh()->auto_stages);
+        $poller = new \App\Services\Wialon\PositionPoller(new \App\Services\Wialon\NullLocationSink(), $this->detector);
+        $this->at(self::PLANT, 20, 40);
+        $this->at(self::PLANT, 900, 3);
+        $this->at(self::PLANT, 1500, 1);
+        $out = $poller->run($this->settings->fresh(), []);
+        $this->assertSame(0, $out['stages']);
+        $this->assertSame('loading', TripStages::current($this->trip->fresh()), 'the stage changes only when the driver or Dispatch records it');
+        $this->assertSame(0, \App\Models\LiveTripStageEvent::where('trip_id', $this->trip->id)->where('source', 'gps')->count());
+
+        $this->artisan('wialon:forward')->expectsOutputToContain('switched off')->assertExitCode(0);
     }
 }
