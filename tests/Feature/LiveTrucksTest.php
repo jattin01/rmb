@@ -110,6 +110,7 @@ class LiveTrucksTest extends TestCase
     public function test_the_page_opens_for_a_user_of_the_company(): void
     {
         $this->actingAs($this->admin)->get(route('web.liveTrucks'))->assertOk()->assertSee('Live Trucks')->assertSee('liveTrucksMap');
+        $this->actingAs($this->admin)->get(route('web.liveTrucks'))->assertSee('Live Schedule')->assertSee(route('web.order.live.schedule'), false);   // the sidebar reaches the Live Schedule (Dispatch stages are in the order popup)
         CompanyLocation::query()->count();   // the feed answers even with no units at all
         $this->actingAs($this->admin)->getJson(route('web.liveTrucks.feed'))->assertOk()->assertJsonStructure(['vehicles', 'others', 'places', 'counts']);
     }
