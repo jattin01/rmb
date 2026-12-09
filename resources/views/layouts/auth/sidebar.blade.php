@@ -23,6 +23,10 @@
 								<img src="{{asset('assets/img/order.svg')}}" alt="">
 								<div class = "sidebar-label">Schedule</div>
 							</a></li>
+						<li class="nav-item"><a href="{{route('web.liveTrucks')}}" class="nav-link {{ Request::is('live-trucks*') ? 'active' : '' }}">
+								<img src="{{asset('assets/img/live_trucks.svg')}}" alt="">
+								<div class = "sidebar-label">Live Trucks</div>
+							</a></li>
 						<li class="nav-item"><a href="{{route('orders.overview')}}" class="nav-link {{ Request::is('orders-overview') ? 'active' : '' }}">
 								<img src="{{asset('assets/img/overview.svg')}}" alt="">
 								<div class = "sidebar-label">Orders</div>

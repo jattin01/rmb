@@ -136,7 +136,7 @@
                             @else
                             <div class="wl-head">
                                 <p class="wl-title">Geofences</p>
-                                <p class="wl-sub">The default radius of a plant and of a project site. A place with a radius of its own keeps it. Stages change only when the driver or Dispatch records them.</p>
+                                <p class="wl-sub">Every plant and project site has a circular geofence around its saved location, drawn on the map of a live order with its trucks. These are the default radii; a place with a radius of its own keeps it. Stages change only when the driver or Dispatch records them.</p>
                             </div>
                             @endif
                             <div class="wl-grid">
