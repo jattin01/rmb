@@ -147,4 +147,45 @@ class ResourcePlanTest extends TestCase
         $this->assertSame(1, app(ResourcePlan::class)->apply($items, true)['applied']);
         $this->assertSame('ZZ-LIVE2', $this->fresh(TransitMixer::class, $t->id)->truck_name);
     }
+
+    public function test_the_same_vehicle_in_two_items_is_a_problem_and_is_skipped(): void
+    {
+        $a = $this->truck('ZZ-A');
+        $items = [
+            ['type' => 'truck', 'action' => 'delete', 'id' => $a->id],
+            ['type' => 'truck', 'action' => 'delete', 'id' => $a->id],
+        ];
+        $check = app(ResourcePlan::class)->check($items);
+        $this->assertSame(1, $check['problems']);
+        $this->assertStringContainsString('two items', $check['rows'][1]['problem']);
+
+        $res = app(ResourcePlan::class)->apply($items);
+        $this->assertSame([1, 1], [$res['applied'], $res['skipped']]);
+    }
+
+    public function test_a_pump_type_can_be_changed(): void
+    {
+        $p = $this->pump('ZZ-MSP', 36);
+        $p->forceFill(['type' => 'Mobile Pump'])->save();
+        $items = [['type' => 'pump', 'action' => 'update', 'id' => $p->id, 'pump_type' => 'Boom Pump']];
+
+        $res = app(ResourcePlan::class)->apply($items);
+
+        $this->assertSame(1, $res['applied']);
+        $this->assertSame('Boom Pump', $this->fresh(Pump::class, $p->id)->type);
+        $this->assertSame('Mobile Pump', $res['backup'][0]['before']['type'], 'the old type is kept');
+    }
+
+    public function test_a_unit_name_is_unique_in_the_whole_system_even_in_another_company(): void
+    {
+        $this->truck('ZZ-TAKEN', 8, 'Active', 2);
+        $b = $this->truck('ZZ-B');
+        $items = [['type' => 'truck', 'action' => 'rename', 'id' => $b->id, 'name' => 'zz taken']];
+
+        $check = app(ResourcePlan::class)->check($items);
+
+        $this->assertSame(1, $check['problems']);
+        $this->assertStringContainsString('already used', $check['rows'][0]['problem']);
+        $this->assertSame('ZZ-B', $this->fresh(TransitMixer::class, $b->id)->truck_name);
+    }
 }

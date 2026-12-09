@@ -122,7 +122,7 @@ class WialonSettingsPageTest extends TestCase
         $s = WialonSetting::forCompany($this->company);
         $this->assertSame(350, (int) $s->plant_radius_m);
         $this->assertSame(150, (int) $s->site_radius_m);
-        $this->actingAs($this->admin)->get(route('settings.wialon', ['group_company_id' => $this->company]))->assertOk()->assertSee('Geofences');
+        $this->actingAs($this->admin)->get(route('settings.wialon', ['group_company_id' => $this->company]))->assertOk()->assertSee('Default plant radius (metres)')->assertSee('Default site radius (metres)');
 
         $this->actingAs($this->admin)->put(route('settings.wialon.update'), $base + ['plant_radius_m' => '', 'site_radius_m' => ''])->assertRedirect();
         $this->assertNull(WialonSetting::forCompany($this->company)->plant_radius_m);

@@ -76,9 +76,8 @@ class Driver
                     'min:'.ValidationConstantHelper::MIN_PHONE_NO_DIGITS,
                     'max:' . ValidationConstantHelper::MAX_PHONE_NO_DIGITS,
                     'regex:'.ValidationConstantHelper::REGEX_MOBILE_NUMBER,
-                    Rule::unique('drivers', 'phone') -> ignore($this -> request -> driver_id) -> where(function ($query) {
-                        $query -> where('group_company_id', $this -> request -> group_company_id);
-                    })
+                    // A phone number belongs to one driver in the whole system, whatever the company.
+                    Rule::unique('drivers', 'phone') -> ignore($this -> request -> driver_id) -> whereNull('deleted_at')
                 ],
                 'username' => [
                     'required',

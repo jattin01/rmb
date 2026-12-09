@@ -22,12 +22,10 @@ class CustomerProjectSiteHelper
      */
     private static function distanceMatrix(array $queryParams): ?array
     {
-        $apiURL = config('app.google_maps_api_base_url') . '/maps/api/distancematrix/json';
+        $origins = substr_count((string) $queryParams['origins'], '|') + 1;
+        $destinations = substr_count((string) $queryParams['destinations'], '|') + 1;
         try {
-            $response = Http::connectTimeout(10)
-                ->timeout(20)
-                ->retry(3, 1000, null, false)
-                ->get($apiURL, $queryParams);
+            $response = \App\Services\Maps\RoutesMatrix::request($queryParams, 20, 10, 3);
         } catch (\Throwable $e) {
             // Log the points only: the exception message contains the URL with the API key.
             Log::warning('[GOOGLE_MAPS] distance request failed after 3 tries ('
@@ -42,7 +40,7 @@ class CustomerProjectSiteHelper
             return null;
         }
 
-        return $response->json();
+        return \App\Services\Maps\RoutesMatrix::legacy($response, $origins, $destinations);
     }
 
     /* Function to assign the closest location of company to customer's project site*/

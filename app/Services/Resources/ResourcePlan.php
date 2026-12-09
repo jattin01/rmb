@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * that is not found, a vehicle with a trip that is not finished). apply() runs the items that have no problem inside
  * one transaction and returns the old values of every changed row, so the change can be undone. A delete is a soft delete.
  *
- * An item: {type: truck|pump, action: update|rename|move|add|delete, id, name, capacity, status, company}
+ * An item: {type: truck|pump, action: update|rename|move|add|delete, id, name, capacity, status, company, pump_type}
  */
 class ResourcePlan
 {
@@ -28,6 +28,7 @@ class ResourcePlan
         $rows = [];
         $problems = 0;
         $final = $this->finalNames($items);
+        $seen = [];
 
         foreach ($items as $i => $it) {
             $row = ['n' => $i + 1, 'type' => $it['type'], 'action' => $it['action'], 'id' => $it['id'] ?? null, 'before' => null, 'after' => $this->describeAfter($it), 'problem' => null];
@@ -41,16 +42,23 @@ class ResourcePlan
                 $name = $it['name'] ?? null;
                 if ($name !== null && in_array($it['action'], ['rename', 'move', 'add'], true)) {
                     $key = VehicleSync::nameKey($name);
-                    $clash = $final[$it['type']][$company][$key] ?? [];
+                    $clash = $final[$key] ?? [];
                     if (count($clash) > 1) {
                         $row['problem'] = 'two items of the plan give the name ' . $name;
-                    } elseif ($this->takenByOther($it['type'], $company, $name, $model?->id, $final)) {
+                    } elseif ($this->takenByOther($it['type'], $name, $model?->id)) {
                         $row['problem'] = 'the name ' . $name . ' is already used by another vehicle';
                     }
                 }
                 if (! $row['problem'] && in_array($it['action'], ['rename', 'delete', 'move'], true) && $model && ! $force && $this->hasOpenTrip($it['type'], $model)) {
                     $row['problem'] = 'has a trip that is not finished';
                 }
+            }
+            if (! $row['problem'] && $model) {
+                $key = $it['type'] . ':' . $model->id;
+                if (isset($seen[$key])) {
+                    $row['problem'] = 'the same vehicle is in two items of the plan';
+                }
+                $seen[$key] = true;
             }
             $problems += $row['problem'] ? 1 : 0;
             $rows[] = $row;
@@ -102,6 +110,9 @@ class ResourcePlan
         if (isset($it['status'])) {
             $model->status = $it['status'];
         }
+        if (isset($it['pump_type']) && $it['type'] === 'pump') {
+            $model->type = $it['pump_type'];
+        }
         if ($it['action'] === 'move' && isset($it['company'])) {
             $model->group_company_id = (int) $it['company'];
             if ($it['type'] === 'truck') {
@@ -146,7 +157,7 @@ class ResourcePlan
     {
         return $type === 'truck'
             ? ['id', 'group_company_id', 'driver_id', 'truck_name', 'truck_capacity', 'status']
-            : ['id', 'group_company_id', 'pump_name', 'pump_capacity', 'status'];
+            : ['id', 'group_company_id', 'pump_name', 'pump_capacity', 'type', 'status'];
     }
 
     private function describe($m): string
@@ -165,7 +176,7 @@ class ResourcePlan
         };
     }
 
-    /** name key => the items that end with it, per type and company (after renames, moves and deletes). */
+    /** name key => the items that end with it (after renames, moves and deletes): a unit name is unique in the whole system. */
     private function finalNames(array $items): array
     {
         $out = [];
@@ -173,23 +184,21 @@ class ResourcePlan
             if ($it['action'] === 'delete' || ! isset($it['name']) || ! in_array($it['action'], ['rename', 'move', 'add'], true)) {
                 continue;
             }
-            $model = $this->find($it);
-            $company = (int) ($it['company'] ?? $model?->group_company_id ?? 0);
-            $out[$it['type']][$company][VehicleSync::nameKey($it['name'])][] = $i;
+            $out[VehicleSync::nameKey($it['name'])][] = $i;
         }
 
         return $out;
     }
 
-    /** Another vehicle (not in the plan as renamed away or deleted) already has this name in the company. */
-    private function takenByOther(string $type, int $company, string $name, ?int $selfId, array $final): bool
+    /** Another vehicle (a mixer or a pump, of any company; not one the plan renames, moves away or deletes) already has this name. */
+    private function takenByOther(string $type, string $name, ?int $selfId): bool
     {
-        $class = $type === 'truck' ? TransitMixer::class : Pump::class;
-        $col = $type === 'truck' ? 'truck_name' : 'pump_name';
         $key = VehicleSync::nameKey($name);
-        foreach ($class::withoutGlobalScopes()->where('group_company_id', $company)->whereNull('deleted_at')->when($selfId, fn ($q) => $q->whereKeyNot($selfId))->get([$col, 'id']) as $v) {
-            if (VehicleSync::nameKey((string) $v->{$col}) === $key && ! $this->leavesThePlan($type, (int) $v->id)) {
-                return true;
+        foreach (['truck' => [TransitMixer::class, 'truck_name'], 'pump' => [Pump::class, 'pump_name']] as $t => [$class, $col]) {
+            foreach ($class::withoutGlobalScopes()->whereNull('deleted_at')->when($t === $type && $selfId, fn ($q) => $q->whereKeyNot($selfId))->get([$col, 'id']) as $v) {
+                if (VehicleSync::nameKey((string) $v->{$col}) === $key && ! $this->leavesThePlan($t, (int) $v->id)) {
+                    return true;
+                }
             }
         }
 

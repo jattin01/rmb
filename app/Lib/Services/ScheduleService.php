@@ -3897,8 +3897,7 @@ class ScheduleService
             'origins' => $origin->latitude . "," . $origin->longitude,
             'destinations' => $destination->latitude . "," . $destination->longitude,
         ];
-        $response = Http::timeout(120)->get($apiURL, $queryParams);
-        $data = $response->json();
+        $data = \App\Services\Maps\RoutesMatrix::get($queryParams, 120);
         if (
             isset($data['rows'][0]['elements'][0]['duration']['value'])
             && $data['rows'][0]['elements'][0]['status'] === 'OK'

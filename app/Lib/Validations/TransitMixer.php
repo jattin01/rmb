@@ -22,9 +22,8 @@ class TransitMixer
                     'required',
                     'string',
                     'max:255',
-                    Rule::unique('transit_mixers', 'truck_name') -> ignore($this -> request -> mixerId) -> where(function ($query) {
-                        $query -> where('group_company_id', $this -> request -> group_company_id);
-                    })
+                    // A unit name is unique in the whole system (the GPS finds the vehicle by its name), whatever the company.
+                    Rule::unique('transit_mixers', 'truck_name') -> ignore($this -> request -> mixerId) -> whereNull('deleted_at')
                 ],
                 'group_company_id' => [
                     'required',
@@ -40,7 +39,9 @@ class TransitMixer
                     'required',
                     'numeric',
                     'integer',
-                    'exists:drivers,id'
+                    'exists:drivers,id',
+                    // One driver drives one truck only.
+                    Rule::unique('transit_mixers', 'driver_id') -> ignore($this -> request -> mixerId) -> whereNull('deleted_at')
                 ],
                 'capacity' => [
                     'required',
@@ -51,6 +52,9 @@ class TransitMixer
                     'nullable',
                     'string'
                 ],
+            ], [
+                'truck_name.unique' => 'A vehicle with this name already exists. A name is unique in the whole system.',
+                'driver_code.unique' => 'This driver is already on another truck. A driver can be on one truck only.',
             ]
         );
 

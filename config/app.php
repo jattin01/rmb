@@ -191,6 +191,7 @@ return [
 
     'google_map_key' => env('GOOGLE_MAP_KEY'),
     'google_maps_api_base_url' => env('GOOGLE_MAPS_API_BASE_URL'),
+    'google_routes_api_base_url' => env('GOOGLE_ROUTES_API_BASE_URL', 'https://routes.googleapis.com'),
     'fcm_base_url' => env('FCM_BASE_URL'),
 
     'firebase_auth_domain' => env('FIREBASE_AUTH_DOMAIN'),
