@@ -1684,7 +1684,7 @@ class OrderController extends Controller
     {
         try {
             $request->mergeIfMissing(['company_id' => auth()->user()->group_company_id]);
-            $request->mergeIfMissing(['schedule_date' => Carbon::now()->format('Y-m-d')]);
+            $request->mergeIfMissing(['schedule_date' => \App\Helpers\ScheduleClock::operatingDate((int) $request->company_id)]);
 
             $shiftTimings = GroupCompanyHelper::getShiftTime($request->company_id, $request->schedule_date);
             $shiftStart = Carbon::parse($shiftTimings['start_time'])->format("H:i");

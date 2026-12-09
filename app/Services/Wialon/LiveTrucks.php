@@ -32,7 +32,8 @@ class LiveTrucks
         $now = ScheduleClock::now();
         $silent = max(1, (int) (WialonSetting::forCompany($companyId)?->silent_minutes ?: 5));
         $lead = (int) config('wialon.follow_lead_minutes', 120);
-        $endOfDay = $now->copy()->endOfDay();
+        // "Later today" runs to the end of the company's operating day (06:00 to 06:00 when its working hours are set so), not to midnight.
+        $endOfDay = ScheduleClock::operatingDayEnd($companyId, $now);
 
         $units = WialonUnit::forCompany($companyId)->whereNull('removed_at')->whereNotNull('vehicle_id')->whereIn('vehicle_type', ['mixer', 'pump'])->get();
         $trips = $this->trips($companyId, $now, $lead, $endOfDay);

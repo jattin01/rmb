@@ -12,6 +12,7 @@ use App\Models\WialonSetting;
 use App\Models\WialonUnit;
 use App\Services\Wialon\VehicleSync;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -66,7 +67,7 @@ class LiveTrucksTest extends TestCase
         $this->unit(9504, $silent, $now->copy()->subHours(3));
 
         $trips = LiveOrderSchedule::where('order_id', $this->order->id)->where('status', 'Active')->orderBy('trip')->take(3)->get();
-        $laterPossible = $now->copy()->endOfDay()->diffInMinutes($now) > 200;
+        $laterPossible = ScheduleClock::operatingDayEnd(1, $now)->diffInMinutes($now) > 200;
         $plan = [
             [$running, ['planned_loading_start' => $now->copy()->subMinutes(20), 'planned_return_end' => $now->copy()->addMinutes(90), 'actual_loading_start' => $now->copy()->subMinutes(15)]],
             [$later, ['planned_loading_start' => $laterPossible ? $now->copy()->addHours(3) : $now->copy()->addDays(30), 'planned_return_end' => $laterPossible ? $now->copy()->addHours(5) : $now->copy()->addDays(30)->addHours(2), 'actual_loading_start' => null]],
@@ -111,5 +112,24 @@ class LiveTrucksTest extends TestCase
         $this->actingAs($this->admin)->get(route('web.liveTrucks'))->assertOk()->assertSee('Live Trucks')->assertSee('liveTrucksMap');
         CompanyLocation::query()->count();   // the feed answers even with no units at all
         $this->actingAs($this->admin)->getJson(route('web.liveTrucks.feed'))->assertOk()->assertJsonStructure(['vehicles', 'others', 'places', 'counts']);
+    }
+
+    public function test_the_operating_day_follows_the_working_hours_of_the_company(): void
+    {
+        $original = DB::table('group_companies')->where('id', 1)->first(['working_hrs_s', 'working_hrs_e']);
+        $at = fn (string $dubai) => \Carbon\Carbon::parse($dubai, config('app.timezone', 'UTC'));
+
+        DB::table('group_companies')->where('id', 1)->update(['working_hrs_s' => '00:00:00', 'working_hrs_e' => '23:59:00']);
+        $this->assertSame('2026-12-09', ScheduleClock::operatingDate(1, $at('2026-12-09 02:00:00')), 'a day that starts at midnight: 02:00 is today');
+        $this->assertSame('2026-12-09 23:59', ScheduleClock::operatingDayEnd(1, $at('2026-12-09 02:00:00'))->format('Y-m-d H:i'));
+
+        // A working day from 06:00 to 06:00 Dubai time: after midnight it is still the day before.
+        DB::table('group_companies')->where('id', 1)->update(['working_hrs_s' => '06:00:00', 'working_hrs_e' => '05:59:00']);
+        $this->assertSame('2026-12-08', ScheduleClock::operatingDate(1, $at('2026-12-09 02:00:00')), '02:00 on the 9th belongs to the 8th');
+        $this->assertSame('2026-12-09', ScheduleClock::operatingDate(1, $at('2026-12-09 06:30:00')), 'from 06:00 it is the new day');
+        $this->assertSame('2026-12-09 05:59', ScheduleClock::operatingDayEnd(1, $at('2026-12-09 02:00:00'))->format('Y-m-d H:i'), 'later today runs until 05:59');
+        $this->assertSame('2026-12-10 05:59', ScheduleClock::operatingDayEnd(1, $at('2026-12-09 15:00:00'))->format('Y-m-d H:i'), 'in the afternoon it runs past midnight to 05:59');
+
+        DB::table('group_companies')->where('id', 1)->update((array) $original);
     }
 }
