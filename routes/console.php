@@ -71,3 +71,27 @@ Artisan::command('wialon:positions {--company= : Only this company id}', functio
         $this->info('No company has Wialon switched on.');
     }
 })->purpose('Store and show the positions of the vehicles on live trips');
+
+Artisan::command('rmb:resources {file : JSON file with the plan} {--apply : Really change the data (without it nothing is changed)} {--force : Also change a vehicle that has a trip not finished}', function () {
+    $plan = json_decode((string) file_get_contents($this->argument('file')), true);
+    if (! is_array($plan) || ! isset($plan['items'])) {
+        $this->error('The file has no "items".');
+
+        return 1;
+    }
+    $svc = app(\App\Services\Resources\ResourcePlan::class);
+    $check = $svc->check($plan['items'], (bool) $this->option('force'));
+    $this->table(['#', 'Type', 'Action', 'Id', 'Before', 'After', 'Problem'], array_map(fn ($r) => [$r['n'], $r['type'], $r['action'], $r['id'], $r['before'], $r['after'], $r['problem']], $check['rows']));
+    $this->info(count($check['rows']) . ' item(s), ' . $check['problems'] . ' with a problem (those are skipped).');
+    if (! $this->option('apply')) {
+        $this->comment('Dry run: nothing was changed. Run again with --apply to change the data.');
+
+        return 0;
+    }
+    $res = $svc->apply($plan['items'], (bool) $this->option('force'));
+    $backup = storage_path('app/resources_backup_' . now()->format('Ymd_His') . '.json');
+    file_put_contents($backup, json_encode($res['backup'], JSON_PRETTY_PRINT));
+    $this->info("Applied {$res['applied']}, skipped {$res['skipped']}. The old values are in {$backup}.");
+
+    return 0;
+})->purpose('Apply the resources sheet (rename, capacity, active, move, add, delete mixers and pumps); a dry run unless --apply');
