@@ -28,7 +28,7 @@
 								<div class = "sidebar-label">Live Trucks</div>
 							</a></li>
 						<li class="nav-item"><a href="{{route('web.order.live.schedule')}}" class="nav-link {{ Request::is('live-schedule*') ? 'active' : '' }}">
-								<img src="{{asset('assets/img/access-time.svg')}}" alt="">
+								<img src="{{asset('assets/img/live_schedule.svg')}}" alt="">
 								<div class = "sidebar-label">Live Schedule</div>
 							</a></li>
 						<li class="nav-item"><a href="{{route('orders.overview')}}" class="nav-link {{ Request::is('orders-overview') ? 'active' : '' }}">
