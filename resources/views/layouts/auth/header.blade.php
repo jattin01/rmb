@@ -36,6 +36,7 @@
 					<div data-toggle="dropdown" class="dropdown d-inline-block cursor-pointer"><img
 							src="{{asset('assets/img/bell-header.svg')}}" class="float-none" />
 						<span class="top-notificationpink hidden_content" id = "notify-dot"></span>
+						<span class="top-notificationpink hidden_content" id = "forecast-notify-dot"></span>
 						<div
 							class="dropdown-menu dropdown-menu-md  notificationtab useraction-dropdown dropdown-menu-right">
 							<div class="px-3 py-2">
@@ -45,6 +46,8 @@
 									</div>
 								</div>
 							</div>
+
+							<div class="notify-detil" id = "forecastNotificationContainer"></div>
 
 							<div class="notify-detil" id = "mainNotificationContainer">
 							</div>
@@ -192,3 +195,37 @@
 
 </script>
 
+<script>
+    // The notifications of the live forecast (a trip is late: decide; a decision was made) in the bell, next to the others.
+    (function () {
+        var box = document.getElementById('forecastNotificationContainer');
+        var dot = document.getElementById('forecast-notify-dot');
+        if (!box || !dot) { return; }
+        var listUrl = "{{ route('web.liveOrder.notifications') }}";
+        var readUrl = "{{ url('live-order-notifications') }}/__ID__/read";
+        var readAllUrl = "{{ route('web.liveOrder.notifications.readAll') }}";
+        var csrf = "{{ csrf_token() }}";
+        function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+        function render(d) {
+            dot.classList.toggle('hidden_content', !d.unread);
+            var html = d.items.map(function (n) {
+                var icon = n.type === 'late' ? '#d6293e' : '#198754';
+                return '<div class="new-notificationcontentbox mt-4 mb-4" style="cursor:pointer;" onclick="forecastNotificationOpen(' + n.id + ', ' + (n.url ? "'" + esc(n.url) + "'" : 'null') + ')">'
+                    + '<div class="row"><div class="col-md-2 col-3"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-top:6px;background:' + icon + ';"></span></div>'
+                    + '<div class="col-md-9 col-8"><h6 style="' + (n.read ? '' : 'font-weight:700;') + '">' + esc(n.title) + '</h6><p style="margin:0;font-size:12.5px;color:#6f6f6f;">' + esc(n.body) + '</p><h4>' + esc(n.at) + '</h4></div>'
+                    + (n.read ? '' : '<div class="col-md-1 col-1 text-right"><i class="fa fa-circle" aria-hidden="true"></i></div>') + '</div></div>';
+            }).join('');
+            box.innerHTML = html;
+        }
+        function load() {
+            fetch(listUrl, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) { render(d); } }).catch(function () {});
+        }
+        window.forecastNotificationOpen = function (id, url) {
+            fetch(readUrl.replace('__ID__', id), {method: 'POST', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf}, credentials: 'same-origin'})
+                .catch(function () {}).then(function () { if (url) { window.location.href = url; } else { load(); } });
+        };
+        load();
+        setInterval(load, 30000);
+    })();
+</script>

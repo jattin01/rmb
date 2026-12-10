@@ -188,6 +188,9 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
         Route::get('live-order/stages/{orderId}', 'stagesStatus')->whereNumber('orderId')->name('web.liveOrder.stages');
         Route::get('live-order/forecast/{orderId}', 'forecastStatus')->whereNumber('orderId')->name('web.liveOrder.forecast');
         Route::post('live-order/forecast/{orderId}/decide', 'forecastDecide')->whereNumber('orderId')->name('web.liveOrder.forecast.decide');
+        Route::get('live-order-notifications', 'forecastNotifications')->name('web.liveOrder.notifications');
+        Route::post('live-order-notifications/read-all', 'forecastNotificationsReadAll')->name('web.liveOrder.notifications.readAll');
+        Route::post('live-order-notifications/{id}/read', 'forecastNotificationRead')->whereNumber('id')->name('web.liveOrder.notifications.read');
         Route::post('live-order/stages/{orderId}', 'stagesUpdate')->whereNumber('orderId')->name('web.liveOrder.stages.update');
         // Live Trucks: every mixer and pump with a Wialon unit on one map.
         Route::get('live-trucks', [\App\Http\Controllers\LiveTrucksController::class, 'index'])->name('web.liveTrucks');

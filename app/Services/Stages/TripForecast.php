@@ -92,7 +92,15 @@ class TripForecast
             'impacts' => $impacts,
             'trips' => $rows,
             'comparison' => $comparison,
+            'history' => $this->history($order),
         ];
+    }
+
+    /** The decisions of the Production Manager on this order, the latest first (every approve and reject). */
+    private function history(LiveOrder $order): array
+    {
+        return \App\Models\LiveForecastDecisionLog::where('order_id', $order->id)->with('decider:id,name')->orderByDesc('decided_at')->orderByDesc('id')->limit(10)->get()
+            ->map(fn ($d) => ['status' => $d->status, 'by' => $d->decider?->name, 'at' => $d->decided_at?->format('Y-m-d H:i'), 'text' => $d->action_text, 'note' => $d->note])->all();
     }
 
     /**

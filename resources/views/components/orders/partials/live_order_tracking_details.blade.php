@@ -698,6 +698,13 @@
         } else {
             html += '<p class="text-muted" style="margin: 0;">No action needed: no trip is more than ' + data.toleranceMinutes + ' min behind its plan.</p>';
         }
+        if (data.history && data.history.length) {
+            html += '<p style="margin: 1rem 0 .25rem; font-weight: 600;">Decisions on this order</p><ul style="margin: 0; padding-left: 1.2rem; font-size: 13px;">'
+                + data.history.map(function (h) {
+                    return '<li><span style="font-weight: 600; color:' + (h.status === 'approved' ? '#198754' : '#b02a37') + ';">' + (h.status === 'approved' ? 'Approved' : 'Rejected') + '</span> by '
+                        + otEscape(h.by || '') + ' at ' + (h.at ? h.at.slice(5, 16).replace('-', '/') : '') + ': <span class="text-muted">' + otEscape(h.text) + '</span></li>';
+                }).join('') + '</ul>';
+        }
         box.innerHTML = html;
         orderForecastData = data;
     }

@@ -153,8 +153,42 @@ class LiveOrderController extends Controller
             ['order_id' => $order->id, 'action_key' => $action['key']],
             ['group_company_id' => $order->group_company_id, 'action_text' => $action['text'], 'status' => $data['decision'], 'decided_by' => auth()->id(), 'decided_at' => \App\Helpers\ScheduleClock::now(), 'note' => $data['note'] ?? null]
         );
+        \App\Models\LiveForecastDecisionLog::create(['group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'action_key' => $action['key'], 'action_text' => $action['text'],
+            'status' => $data['decision'], 'decided_by' => auth()->id(), 'decided_at' => \App\Helpers\ScheduleClock::now(), 'note' => $data['note'] ?? null]);
+        // Dispatch is told what the Production Manager decided; a problem there never fails the decision.
+        try {
+            app(\App\Services\Stages\ForecastNotifier::class)->decided($order, $action['key'], $action['text'], $data['decision'], auth()->user());
+        } catch (\Throwable $e) {
+            logger()->warning('Forecast decision not told: ' . $e->getMessage());
+        }
 
         return response()->json($this->forecastPayload($order));
+    }
+
+    /** The notifications of the live forecast for the user of the bell: the unread ones and the last read ones. */
+    public function forecastNotifications(Request $request)
+    {
+        $rows = \App\Models\LiveForecastNotification::where('user_id', auth()->id())->orderByRaw('read_at is null desc')->orderByDesc('id')->limit(20)->get();
+
+        return response()->json([
+            'unread' => \App\Models\LiveForecastNotification::where('user_id', auth()->id())->whereNull('read_at')->count(),
+            'items' => $rows->map(fn ($n) => ['id' => $n->id, 'type' => $n->type, 'title' => $n->title, 'body' => $n->body, 'url' => $n->url, 'read' => $n->read_at !== null,
+                'at' => $n->created_at?->format('Y-m-d H:i')])->values(),
+        ]);
+    }
+
+    public function forecastNotificationRead(Request $request, string $id)
+    {
+        \App\Models\LiveForecastNotification::where('user_id', auth()->id())->where('id', (int) $id)->whereNull('read_at')->update(['read_at' => \App\Helpers\ScheduleClock::now()]);
+
+        return $this->forecastNotifications($request);
+    }
+
+    public function forecastNotificationsReadAll(Request $request)
+    {
+        \App\Models\LiveForecastNotification::where('user_id', auth()->id())->whereNull('read_at')->update(['read_at' => \App\Helpers\ScheduleClock::now()]);
+
+        return $this->forecastNotifications($request);
     }
 
     private function forecastPayload(LiveOrder $order): array

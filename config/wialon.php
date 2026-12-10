@@ -57,6 +57,8 @@ return [
         'tolerance_minutes' => (int) env('WIALON_FORECAST_TOLERANCE', 10),
         // Roles that may approve or reject the action the forecast proposes (the Production Manager).
         'approver_roles' => ['Manager', 'Head', 'Group Admin'],
+        // The staff told what the Production Manager decided (Dispatch): the decider is not told.
+        'dispatch_roles' => ['Manager', 'Head', 'Group Admin'],
     ],
 
     // Unit-name codes and what they are, for a company that has not chosen yet.

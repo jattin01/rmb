@@ -38,6 +38,19 @@ Artisan::command('wialon:sync {--company= : Only this company id}', function () 
     }
 })->purpose('Read the Wialon vehicle list and link units to mixers and pumps by name');
 
+Artisan::command('forecast:notify', function () {
+    $notifier = app(\App\Services\Stages\ForecastNotifier::class);
+    $told = 0;
+    foreach ($notifier->candidateOrders() as $order) {
+        try {
+            $told += $notifier->lateOrder($order);
+        } catch (\Throwable $e) {
+            logger()->warning('Forecast late check failed for order ' . $order->id . ': ' . $e->getMessage());
+        }
+    }
+    $this->info($told . ' notification(s) written.');
+})->purpose('Tell the Production Manager about the trips that are late and need a decision');
+
 Artisan::command('wialon:forward {--company= : Only this company id}', function () {
     if (! config('wialon.auto_stages_enabled')) {
         $this->info('Automatic stages are switched off (WIALON_AUTO_STAGES).');
