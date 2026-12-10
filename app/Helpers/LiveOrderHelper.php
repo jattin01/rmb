@@ -195,7 +195,7 @@ class LiveOrderHelper
         $labels = \App\Services\Stages\OrderStages::LABELS;
         $stages = ($v['cleaning_place'] ?? 'site') === 'plant' ? \App\Services\Stages\TripStages::PLANT_CLEANING_STAGES : \App\Services\Stages\TripStages::STAGES;
         $label = fn (?int $m) => $m === null ? null : ($m > $tolerance ? 'late' : ($m < -$tolerance ? 'early' : 'on_time'));
-        $minutes = fn (int $m) => abs($m) . ' min';
+        $minutes = fn (int $m) => \App\Helpers\DurationText::short($m);
 
         $plannedStart = Carbon::parse($v['planned_loading_start']);
         $last = end($stages);
@@ -217,7 +217,7 @@ class LiveOrderHelper
             $segments[] = [
                 'stage' => $s, 'label' => $labels[$s] ?? $s, 'color' => self::STAGE_COLORS[$s] ?? '#999999',
                 'gap_px' => round($gap * 1.5, 1), 'px' => max(3, round(1.5 * $from->diffInMinutes($to), 1)), 'running' => $isRunning,
-                'title' => ($labels[$s] ?? $s) . ' ' . $from->format('h:i A') . ' to ' . ($isRunning ? 'now' : $to->format('h:i A')) . ' (' . $from->diffInMinutes($to) . ' min)',
+                'title' => ($labels[$s] ?? $s) . ' ' . $from->format('h:i A') . ' to ' . ($isRunning ? 'now' : $to->format('h:i A')) . ' (' . \App\Helpers\DurationText::short($from->diffInMinutes($to)) . ')',
             ];
             $running = $isRunning ? $s : $running;
             $cursor = $to;

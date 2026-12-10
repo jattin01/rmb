@@ -633,19 +633,30 @@
     // ---- Forecast against plan, and the Production Manager's decision on the proposed action ----
     var orderForecastUrl = "{{ route('web.liveOrder.forecast', $orderDetail->id) }}";
 
+    // Minutes as text people read: 45 min, 3 h 20 min, 1 d 17 h 22 min.
+    function ofHuman(minutes) {
+        var m = Math.abs(Math.round(minutes));
+        if (m < 60) { return m + ' min'; }
+        var parts = [], d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
+        if (d) { parts.push(d + ' d'); }
+        if (h) { parts.push(h + ' h'); }
+        if (r) { parts.push(r + ' min'); }
+        return parts.join(' ');
+    }
+
     function ofTime(value) { return value ? value.slice(11) : '-'; }
 
     // Expected (planned) start to end against the actual start to end, with the difference: early, on time or late.
     function ofDiff(minutes, expected) {
         if (minutes === null || minutes === undefined) { return '<span class="text-muted">-</span>'; }
         var color = minutes > 10 ? '#d6293e' : (minutes < -10 ? '#198754' : '#6f6f6f');
-        var text = Math.abs(minutes) <= 10 ? 'on time' : (minutes < 0 ? Math.abs(minutes) + ' min early' : minutes + ' min late');
+        var text = Math.abs(minutes) <= 10 ? 'on time' : (minutes < 0 ? ofHuman(minutes) + ' early' : ofHuman(minutes) + ' late');
         return '<span style="color:' + color + '; font-weight: 600;">' + text + '</span>' + (expected ? ' <span class="text-muted small">(expected)</span>' : '');
     }
 
     function ofCompareRow(label, c) {
         var actual = c.actualStart ? ofTime(c.actualStart) + ' - ' + (c.actualEnd ? ofTime(c.actualEnd) : (c.expectedEnd ? ofTime(c.expectedEnd) + ' <span class="text-muted small">(expected)</span>' : '...')) : '<span class="text-muted">not started</span>';
-        var duration = c.plannedMinutes !== undefined ? c.plannedMinutes + ' min' + (c.actualMinutes !== null && c.actualMinutes !== undefined ? ' / ' + c.actualMinutes + ' min' : '') : '';
+        var duration = c.plannedMinutes !== undefined ? ofHuman(c.plannedMinutes) + (c.actualMinutes !== null && c.actualMinutes !== undefined ? ' / ' + ofHuman(c.actualMinutes) : '') : '';
         return '<tr><td>' + label + '</td><td>' + ofTime(c.plannedStart) + ' - ' + ofTime(c.plannedEnd) + '</td><td>' + actual + '</td><td>' + ofDiff(c.startDiffMinutes, false) + '</td><td>' + ofDiff(c.endDiffMinutes, c.endIsExpected) + '</td><td>' + duration + '</td></tr>';
     }
 
@@ -670,20 +681,20 @@
         var html = '<div class="wl-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1rem;">'
             + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px;">' + ofTime(data.originalFinish) + '</b><span style="font-size:12px; color:#6f6f6f;">Original finish</span></div>'
             + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px;">' + ofTime(data.forecastFinish) + '</b><span style="font-size:12px; color:#6f6f6f;">Forecast finish</span></div>'
-            + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (late ? '#d6293e' : '#198754') + ';">' + (data.delayMinutes > 0 ? '+' : '') + data.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Delay of the order</span></div>'
-            + (data.worstTrip ? '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (data.worstTrip.delayMinutes > data.toleranceMinutes ? '#d6293e' : '#198754') + ';">' + (data.worstTrip.delayMinutes > 0 ? '+' : '') + data.worstTrip.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Furthest behind: trip ' + data.worstTrip.trip + ' of ' + otEscape(data.worstTrip.truck) + '</span></div>' : '')
+            + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (late ? '#d6293e' : '#198754') + ';">' + (data.delayMinutes > 0 ? '+' : (data.delayMinutes < 0 ? '-' : '')) + ofHuman(data.delayMinutes) + '</b><span style="font-size:12px; color:#6f6f6f;">Delay of the order</span></div>'
+            + (data.worstTrip ? '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (data.worstTrip.delayMinutes > data.toleranceMinutes ? '#d6293e' : '#198754') + ';">' + (data.worstTrip.delayMinutes > 0 ? '+' : (data.worstTrip.delayMinutes < 0 ? '-' : '')) + ofHuman(data.worstTrip.delayMinutes) + '</b><span style="font-size:12px; color:#6f6f6f;">Furthest behind: trip ' + data.worstTrip.trip + ' of ' + otEscape(data.worstTrip.truck) + '</span></div>' : '')
             + '</div>';
         html += ofCompareTable(data);
         if (data.whereLost.length) {
             html += '<p style="margin: 0 0 .25rem; font-weight: 600;">Where the time was lost</p><ul style="margin: 0 0 1rem; padding-left: 1.2rem;">'
-                + data.whereLost.map(function (w) { return '<li>' + otEscape(w.label) + ': ' + w.minutes + ' min over plan</li>'; }).join('') + '</ul>';
+                + data.whereLost.map(function (w) { return '<li>' + otEscape(w.label) + ': ' + ofHuman(w.minutes) + ' over plan</li>'; }).join('') + '</ul>';
         }
         if (data.action) {
             var d = data.action.decision;
             html += '<p style="margin: 0 0 .25rem; font-weight: 600;">Proposed action</p><p style="margin: 0 0 .5rem;">' + otEscape(data.action.text) + '</p>';
             if (data.impacts.length) {
                 html += '<p style="margin: 0 0 .5rem; font-size: 12.5px; color: #6f6f6f;">Impact on other orders: ' + data.impacts.map(function (i) {
-                    return 'order ' + otEscape(i.orderNo) + ' trip ' + i.trip + ' (' + i.lateMinutes + ' min late)';
+                    return 'order ' + otEscape(i.orderNo) + ' trip ' + i.trip + ' (' + ofHuman(i.lateMinutes) + ' late)';
                 }).join(', ') + '</p>';
             }
             if (d) {

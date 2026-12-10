@@ -266,11 +266,11 @@ class TripForecast
         }
         if ($impacts) {
             $i = $impacts[0];
-            $text = "Truck {$i['truck']} will be {$i['lateMinutes']} min late for order {$i['orderNo']} trip {$i['trip']}: give that trip to another truck, or start it {$i['lateMinutes']} min later.";
+            $text = "Truck {$i['truck']} will be " . \App\Helpers\DurationText::short($i['lateMinutes']) . " late for order {$i['orderNo']} trip {$i['trip']}: give that trip to another truck, or start it " . \App\Helpers\DurationText::short($i['lateMinutes']) . " later.";
             $key = 'truck:' . VehicleSync::nameKey($i['truck']) . ':next:' . $i['orderId'] . '-' . $i['trip'];
         } else {
             $finish = Carbon::parse($worst['forecastFinish'])->format('H:i');
-            $text = "Trip {$worst['trip']} of {$worst['truck']} will finish about {$finish} ({$worst['delayMinutes']} min late): tell the customer the delivery is late.";
+            $text = "Trip {$worst['trip']} of {$worst['truck']} will finish about {$finish} (" . \App\Helpers\DurationText::short($worst['delayMinutes']) . " late): tell the customer the delivery is late.";
             $key = 'late:' . $worst['tripId'];
         }
 

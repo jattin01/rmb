@@ -71,7 +71,7 @@ class LiveScheduleActualTest extends TestCase
         $this->assertSame('early', $r['result']);
         $this->assertSame(-60, $r['startDiff']);
         $this->assertSame(-60, $r['endDiff']);
-        $this->assertStringContainsString('▼ 60 min early', $r['text']);
+        $this->assertStringContainsString('▼ 1 h early', $r['text']);
         $this->assertCount(7, $r['segments']);
         $this->assertSame('#3BCAFF', $r['segments'][0]['color']);
         $this->assertNotNull($r['layer'], 'the bar sits in the chart');
