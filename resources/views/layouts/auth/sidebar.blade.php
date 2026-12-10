@@ -1,3 +1,9 @@
+<style>
+/* The sidebar scrolls on a short screen (Settings stays reachable) and is a little tighter below 820px high. */
+.layout-fixed .main-sidebar{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none}
+.layout-fixed .main-sidebar::-webkit-scrollbar{display:none}
+@media (max-height:820px){.layout-fixed .main-sidebar .nav-sidebar > .nav-item{margin-bottom:0}.layout-fixed .main-sidebar nav.mt-5{margin-top:1rem!important}}
+</style>
 <aside class="main-sidebar sidebar-dark-primary">
 
 			<div class="text-right leftmenuaction navbg">
