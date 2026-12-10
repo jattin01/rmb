@@ -133,4 +133,20 @@ class LiveTrucksTest extends TestCase
 
         DB::table('group_companies')->where('id', 1)->update((array) $original);
     }
+
+    public function test_a_deleted_vehicle_is_not_listed_as_not_linked(): void
+    {
+        $gone = new TransitMixer(['group_company_id' => 1, 'truck_name' => 'ZZ-GONE', 'truck_capacity' => 8, 'registration_no' => 'ZZ-GONE', 'loading_time' => 15]);
+        $gone->status = 'Active';
+        $gone->save();
+        $kept = new TransitMixer(['group_company_id' => 1, 'truck_name' => 'ZZ-KEPT', 'truck_capacity' => 8, 'registration_no' => 'ZZ-KEPT', 'loading_time' => 15]);
+        $kept->status = 'Active';
+        $kept->save();
+        $gone->delete();
+
+        $names = collect($this->actingAs($this->admin)->getJson(route('web.liveTrucks.feed'))->assertOk()->json('others'))->pluck('name');
+
+        $this->assertTrue($names->contains('ZZ-KEPT'));
+        $this->assertFalse($names->contains('ZZ-GONE'));
+    }
 }

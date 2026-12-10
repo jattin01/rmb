@@ -64,8 +64,8 @@ class LiveTrucks
         }
         $linkedIds = $units->map(fn ($u) => $u->vehicle_type . ':' . $u->vehicle_id)->flip();
         $others = [];
-        foreach ([['mixer', TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->get(['id', 'truck_name'])->map(fn ($m) => [(int) $m->id, (string) $m->truck_name])],
-                  ['pump', Pump::withoutGlobalScopes()->where('group_company_id', $companyId)->get(['id', 'pump_name'])->map(fn ($p) => [(int) $p->id, (string) $p->pump_name])]] as [$type, $list]) {
+        foreach ([['mixer', TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(['id', 'truck_name'])->map(fn ($m) => [(int) $m->id, (string) $m->truck_name])],
+                  ['pump', Pump::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(['id', 'pump_name'])->map(fn ($p) => [(int) $p->id, (string) $p->pump_name])]] as [$type, $list]) {
             foreach ($list as [$id, $name]) {
                 $linked = isset($linkedIds[$type . ':' . $id]);
                 if (isset($onMap[$type . ':' . $id]) || $name === '') {
