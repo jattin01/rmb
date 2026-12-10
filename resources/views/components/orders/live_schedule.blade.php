@@ -12,7 +12,7 @@
     .actual-badge.actual-late { background: #FDECEE; color: #B02A37; }
     .actual-chart.progress { height: 8px; background: transparent; border-radius: 0; position: relative; overflow: visible; width: max-content; margin-top: 6px; margin-bottom: 6px; }
     .actual-chart .actual-seg, .actual-chart .actual-gap, .actual-chart .actual-end { flex: 0 0 auto; }
-    .actual-chart .actual-seg { height: 8px; border-radius: 0; border-right: 1px solid #fff; }
+    .actual-chart .actual-seg { height: 8px; padding: 0; min-width: 0; border-radius: 0; border-right: 1px solid #fff; }
     .actual-chart .actual-gap { height: 8px; background: transparent; }
     .actual-chart .actual-running { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
     .actual-chart .actual-end { width: 3px; height: 14px; margin-top: -3px; border-radius: 2px; background: #146C43; }
