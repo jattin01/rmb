@@ -661,7 +661,8 @@
     function renderOrderForecast(data) {
         var box = document.getElementById('orderForecastBody');
         if (!box) { return; }
-        if (data.status === 'not_started') {
+        // A trip that has not started yet shows only its plan, unless it is already late to start: then there is an action to decide on.
+        if (data.status === 'not_started' && data.action === null) {
             box.innerHTML = '<span class="text-muted">No trip of this order has started yet. Planned finish ' + ofTime(data.originalFinish) + '.</span>' + '<div style="margin-top: 1rem;">' + ofCompareTable(data) + '</div>';
             return;
         }
