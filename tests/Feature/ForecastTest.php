@@ -198,6 +198,7 @@ class ForecastTest extends TestCase
         $json = $this->actingAs($this->admin)->postJson(route('web.liveOrder.forecast.decide', $this->order->id), ['action_key' => $key, 'decision' => 'approved'])->assertOk()->json();
         $this->assertSame('approved', $json['action']['decision']['status']);
         $this->assertSame($this->admin->name, $json['action']['decision']['by']);
+        $this->assertSame(ScheduleClock::now()->format('Y-m-d H:i'), $json['action']['decision']['at'], 'the time of the decision is the company clock, like every other time on the screen');
         $this->assertTrue($json['canApprove']);
         $this->assertSame($planned, LiveOrderSchedule::where('order_id', $this->order->id)->get()->map->only(['id', 'planned_loading_start', 'planned_return_end'])->all(), 'approving changes no planned time');
 

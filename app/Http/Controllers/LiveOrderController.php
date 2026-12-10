@@ -151,7 +151,7 @@ class LiveOrderController extends Controller
         }
         \App\Models\LiveForecastDecision::updateOrCreate(
             ['order_id' => $order->id, 'action_key' => $action['key']],
-            ['group_company_id' => $order->group_company_id, 'action_text' => $action['text'], 'status' => $data['decision'], 'decided_by' => auth()->id(), 'decided_at' => now(), 'note' => $data['note'] ?? null]
+            ['group_company_id' => $order->group_company_id, 'action_text' => $action['text'], 'status' => $data['decision'], 'decided_by' => auth()->id(), 'decided_at' => \App\Helpers\ScheduleClock::now(), 'note' => $data['note'] ?? null]
         );
 
         return response()->json($this->forecastPayload($order));
