@@ -152,4 +152,15 @@ class LiveScheduleActualTest extends TestCase
 
         $this->assertNull(LiveOrderHelper::orderActualBar([$t], ['state' => 'not_started', 'result' => null], $this->slots(), []));
     }
+
+    public function test_an_order_that_ran_on_another_day_than_planned_shows_the_date(): void
+    {
+        $t = $this->trip(1500, 1500);   // planned 13:00 today, it all happened 25 hours later
+        $order = ['planned_start_time' => $this->day->copy()->setTime(13, 0)->toDateTimeString(), 'planned_end_time' => $this->day->copy()->setTime(14, 28)->toDateTimeString()];
+        $status = LiveOrderHelper::orderActualStatus([LiveOrderHelper::actualRow($t, $this->slots())]);
+
+        $bar = LiveOrderHelper::orderActualBar([$t], $status, $this->slots(), $order);
+
+        $this->assertStringStartsWith($this->day->copy()->addDay()->format('d M') . ' 02:00 PM', $bar['range']);
+    }
 }

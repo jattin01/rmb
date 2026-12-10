@@ -310,7 +310,10 @@ class LiveOrderHelper
         $px = max(4, round(1.5 * $start->diffInMinutes($end), 1));
         $planned = ! empty($order['planned_start_time']) && ! empty($order['planned_end_time'])
             ? Carbon::parse($order['planned_start_time'])->format('h:i A') . ' to ' . Carbon::parse($order['planned_end_time'])->format('h:i A') : null;
-        $range = $start->format('h:i A') . ' - ' . ($done ? $end->format('h:i A') : 'now');
+        // On another day than the planned one (a late order): the date is part of the text, the bar may be outside the day of the chart.
+        $plannedDay = ! empty($order['planned_start_time']) ? Carbon::parse($order['planned_start_time']) : null;
+        $otherDay = $plannedDay && ! $plannedDay->isSameDay($start);
+        $range = ($otherDay ? $start->format('d M') . ' ' : '') . $start->format('h:i A') . ' - ' . ($done ? ($otherDay && ! $end->isSameDay($start) ? $end->format('d M') . ' ' : '') . $end->format('h:i A') : 'now');
 
         // The cell of the planned order bar starts in the hour of the earlier of the delivery time and the planned start.
         $cellStart = ! empty($order['planned_start_time']) ? Carbon::parse($order['planned_start_time']) : $start;
