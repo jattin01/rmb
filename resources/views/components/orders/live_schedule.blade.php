@@ -14,10 +14,16 @@
     .actual-chart .actual-seg, .actual-chart .actual-gap, .actual-chart .actual-end { flex: 0 0 auto; }
     .actual-chart .actual-seg { height: 8px; border-radius: 0; border-right: 1px solid #fff; }
     .actual-chart .actual-gap { height: 8px; background: transparent; }
-    .actual-chart .actual-running { opacity: .85; background-image: linear-gradient(90deg, rgba(255,255,255,.35) 0, rgba(255,255,255,0) 100%); }
+    .actual-chart .actual-running { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
     .actual-chart .actual-end { width: 3px; height: 14px; margin-top: -3px; border-radius: 2px; background: #146C43; }
     .actual-chart .actual-end-late { background: #D6293E; }
     .actual-none { font-size: 11.5px; color: #a0a0a0; }
+    /* The planned bar is light where an actual bar is drawn under it, and the two rows read as one. */
+    .plan-faded .constructions-chart .progress-bar { opacity: .38; }
+    .plan-faded > td { border-bottom: 0; }
+    .actual-row > td { border-top: 0; }
+    .order-actual-row td { padding-top: 0; padding-bottom: 2px; vertical-align: middle; }
+    .actual-range { font-size: 11.5px; font-weight: 600; color: #4b4b4b; }
 </style>
 
     <section class="content">
@@ -147,6 +153,10 @@
                                             Delay</span>
                                         <span class="schedule-chartvalue mr-2"> <span class="dots-box early-start"></span>
                                             Early Start</span>
+                                        <span class="schedule-chartvalue mr-2"> <span class="dots-box" style="background:#3BCAFF; opacity:.4"></span>
+                                            Planned (light)</span>
+                                        <span class="schedule-chartvalue mr-2"> <span class="dots-box" style="background:#3BCAFF"></span>
+                                            Actual (solid, below)</span>
                                     </div>
                                 </div>
 
@@ -311,6 +321,41 @@
                                                             @endforeach
                                                         </tr>
 
+                                                        @if (! empty($res['actual_bar']))
+                                                            @php($ob = $res['actual_bar'])
+                                                            <tr class = "order-actual-row">
+                                                                <td>
+                                                                    <span class="actual-label">Actual</span>
+                                                                    <span class="actual-range">{{ $ob['range'] }}</span>
+                                                                </td>
+                                                                @foreach ($ob['cells'] as $obCell)
+                                                                    <td colspan="{{ isset($obCell['colspan']) ? $obCell['colspan'] : 1 }}">
+                                                                        @if (isset($obCell['colspan']))
+                                                                            <div class="main-progressbox">
+                                                                                <div class="progress actual-chart ml" style="margin-left:{{ $obCell['start_px'] }}px;">
+                                                                                    <div class="progress-bar actual-seg {{ $ob['running'] ? 'actual-running' : '' }}" data-toggle="tooltip" data-placement="bottom" title="{{ $ob['title'] }}" role="progressbar" style="width: {{ $ob['px'] }}px; background: {{ $ob['color'] }};"></div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="stip-bgmainebox">
+                                                                                @foreach ($obCell['stripe'] as $obStripe)
+                                                                                    <span class="{{ $obStripe % 2 !== 0 ? 'white-stip' : 'frist-stip' }}"></span>
+                                                                                @endforeach
+                                                                            </div>
+                                                                        @else
+                                                                            <div class="stip-bgmainebox">
+                                                                                <span class="white-stip"></span>
+                                                                                <span class="frist-stip"></span>
+                                                                                <span class="white-stip"></span>
+                                                                                <span class="frist-stip"></span>
+                                                                                <span class="white-stip"></span>
+                                                                                <span class="frist-stip"></span>
+                                                                            </div>
+                                                                        @endif
+                                                                    </td>
+                                                                @endforeach
+                                                            </tr>
+                                                        @endif
+
                                                         @if (isset($res['schedule']) && count($res['schedule']) > 0)
                                                             <tr class = "secound-table schedule-graph-hidden schedule-graph-{{ $res['order_no'] }}"
                                                                 id = "schedule-{{ $res['order_no'] }}">
@@ -366,7 +411,7 @@
                                                             </tr>
 
                                                             @foreach ($res['schedule'] as $sch)
-                                                                <tr class = "schedule-graph-hidden schedule-graph-{{ $res['order_no'] }}"
+                                                                <tr class = "schedule-graph-hidden schedule-graph-{{ $res['order_no'] }} {{ ! empty($sch['actual_row']['segments']) ? 'plan-faded' : '' }}"
                                                                     id = "schedule-{{ $res['order_no'] }}">
                                                                     <td>
                                                                         <div

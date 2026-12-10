@@ -127,4 +127,29 @@ class LiveScheduleActualTest extends TestCase
 
         $this->assertGreaterThanOrEqual($px, $cell['colspan'] * 90);
     }
+
+    public function test_the_order_has_its_own_actual_bar_from_the_first_start_to_the_last_end(): void
+    {
+        $a = $this->trip(-60, -60);
+        $b = $this->trip(-30, -30);
+        $order = ['planned_start_time' => $this->day->copy()->setTime(13, 0)->toDateTimeString(), 'planned_end_time' => $this->day->copy()->setTime(13, 40)->toDateTimeString()];
+        $rows = [LiveOrderHelper::actualRow($a, $this->slots()), LiveOrderHelper::actualRow($b, $this->slots())];
+        $status = LiveOrderHelper::orderActualStatus($rows);
+
+        $bar = LiveOrderHelper::orderActualBar([$a, $b], $status, $this->slots(), $order);
+
+        $this->assertNotNull($bar);
+        $this->assertStringContainsString('12:00 PM - ', $bar['range'], 'the first actual start is 12:00');
+        $this->assertSame('#198754', $bar['color'], 'early is green');
+        $this->assertFalse($bar['running']);
+        $this->assertStringContainsString('(planned 01:00 PM to 01:40 PM)', $bar['title']);
+        $this->assertNotSame([], array_filter($bar['cells'], fn ($c) => isset($c['colspan'])));
+    }
+
+    public function test_the_order_has_no_actual_bar_while_no_trip_has_started(): void
+    {
+        $t = $this->trip(null);
+
+        $this->assertNull(LiveOrderHelper::orderActualBar([$t], ['state' => 'not_started', 'result' => null], $this->slots(), []));
+    }
 }

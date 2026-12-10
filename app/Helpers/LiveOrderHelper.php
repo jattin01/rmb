@@ -105,6 +105,7 @@ class LiveOrderHelper
                 $data[$key]['schedule'][$valkey]['actual_row'] = self::actualRow($scheduleVal, $slots);
             }
             $data[$key]['actual_status'] = self::orderActualStatus(array_column($data[$key]['schedule'] ?? [], 'actual_row'));
+            $data[$key]['actual_bar'] = self::orderActualBar($value['schedule'] ?? [], $data[$key]['actual_status'], $slots, $value);
             $pSchArray = [];
             $pumpScheduleData = [];
             $pumpScheduleStripeData = [];
@@ -246,25 +247,77 @@ class LiveOrderHelper
         // The cells of the row: the same hour columns as the planned bar; the bar starts in the hour of the actual start.
         $cells = [];
         if ($actualStart && $segments) {
-            $offset = (int) $actualStart->format('i');
-            // One hour column is 90 px wide (1.5 px a minute): the cell must hold the offset in the hour and every segment.
-            $totalPx = $offset * 1.5 + array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments));
-            $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil($totalPx / 90)));
-            $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $actualStart->timestamp);
-            $skip = 1;
-            foreach ($slots as $slot) {
-                if ($hour == $slot['end_time_date']) {
-                    $cells[] = ['colspan' => $colspan, 'start_px' => round($offset * 1.5, 1), 'stripe' => range(1, $colspan * 6)];
-                    $skip = $colspan;
-                } elseif ($skip > 1) {
-                    $skip--;
-                } else {
-                    $cells[] = ['null'];
-                }
-            }
+            $cells = self::barCells($actualStart, array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments)), $slots);
         }
 
         return ['state' => $state, 'text' => $text, 'detail' => $detail, 'result' => $result, 'startDiff' => $startDiff, 'endDiff' => $endDiff, 'cells' => $cells, 'segments' => $segments];
+    }
+
+    /**
+     * The cells of a bar that starts at $start and is $widthPx wide (1.5 px a minute): the same hour columns as the planned bars (90 px an hour).
+     * The cell must hold the offset in the hour and the whole bar, or the end of the bar is cut off.
+     *
+     * @param array<int, array> $slots
+     * @return array<int, array>
+     */
+    private static function barCells(Carbon $start, float $widthPx, array $slots): array
+    {
+        $offset = (int) $start->format('i');
+        $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil(($offset * 1.5 + $widthPx) / 90)));
+        $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $start->timestamp);
+        $cells = [];
+        $skip = 1;
+        foreach ($slots as $slot) {
+            if ($hour == $slot['end_time_date']) {
+                $cells[] = ['colspan' => $colspan, 'start_px' => round($offset * 1.5, 1), 'stripe' => range(1, $colspan * 6)];
+                $skip = $colspan;
+            } elseif ($skip > 1) {
+                $skip--;
+            } else {
+                $cells[] = ['null'];
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * The actual bar of the order itself: from the first actual start of its trips to the last actual end (to now while a trip is running),
+     * next to the planned start and end. Green = on time or early, red = late, indigo = running.
+     *
+     * @param array<int, array> $trips the trips of the order (with their actual times)
+     * @param array<int, array> $slots
+     * @return array<string, mixed>|null null while no trip has started
+     */
+    public static function orderActualBar(array $trips, array $status, array $slots, array $order): ?array
+    {
+        $starts = array_filter(array_column($trips, 'actual_loading_start'));
+        if (! $starts) {
+            return null;
+        }
+        $now = \App\Helpers\ScheduleClock::now();
+        $start = Carbon::parse(min($starts));
+        $done = ($status['state'] ?? '') === 'completed';
+        $ends = [];
+        foreach ($trips as $t) {
+            $stages = ($t['cleaning_place'] ?? 'site') === 'plant' ? \App\Services\Stages\TripStages::PLANT_CLEANING_STAGES : \App\Services\Stages\TripStages::STAGES;
+            $last = end($stages);
+            if (! empty($t["actual_{$last}_end"])) {
+                $ends[] = $t["actual_{$last}_end"];
+            }
+        }
+        $end = $done && $ends ? Carbon::parse(max($ends)) : $now->copy()->max($start);
+        $result = $status['result'] ?? null;
+        $color = ! $done ? '#6762F1' : ($result === 'late' ? '#D6293E' : '#198754');
+        $px = max(4, round(1.5 * $start->diffInMinutes($end), 1));
+        $planned = ! empty($order['planned_start_time']) && ! empty($order['planned_end_time'])
+            ? Carbon::parse($order['planned_start_time'])->format('h:i A') . ' to ' . Carbon::parse($order['planned_end_time'])->format('h:i A') : null;
+        $range = $start->format('h:i A') . ' - ' . ($done ? $end->format('h:i A') : 'now');
+
+        return [
+            'cells' => self::barCells($start, $px, $slots), 'px' => $px, 'color' => $color, 'running' => ! $done, 'range' => $range,
+            'title' => 'Actual ' . $start->format('h:i A') . ' to ' . ($done ? $end->format('h:i A') : 'now') . ($planned ? ' (planned ' . $planned . ')' : ''),
+        ];
     }
 
     /**
