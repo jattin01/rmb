@@ -60,7 +60,7 @@ class LiveScheduleActualTest extends TestCase
 
         $this->assertSame('not_started', $r['state']);
         $this->assertSame([], $r['segments']);
-        $this->assertSame([], $r['cells']);
+        $this->assertNull($r['layer']);
     }
 
     public function test_a_trip_that_finished_early_is_completed_and_early_with_a_green_bar(): void
@@ -74,7 +74,7 @@ class LiveScheduleActualTest extends TestCase
         $this->assertStringContainsString('▼ 60 min early', $r['text']);
         $this->assertCount(7, $r['segments']);
         $this->assertSame('#3BCAFF', $r['segments'][0]['color']);
-        $this->assertNotSame([], array_filter($r['cells'], fn ($c) => isset($c['colspan'])), 'the bar sits in the hour columns of the chart');
+        $this->assertNotNull($r['layer'], 'the bar sits in the chart');
     }
 
     public function test_a_trip_that_finished_late_shows_how_late(): void
@@ -118,14 +118,14 @@ class LiveScheduleActualTest extends TestCase
         $this->assertSame('not_started', LiveOrderHelper::orderActualStatus([])['state']);
     }
 
-    public function test_the_cell_of_the_bar_is_wide_enough_for_every_segment(): void
+    public function test_the_actual_bar_sits_in_the_row_of_the_planned_bar_counted_from_its_cell(): void
     {
-        // Short stages are drawn at least 3 px wide: the cell must still hold them all, or the end of the bar is cut off.
-        $r = LiveOrderHelper::actualRow($this->trip(28 - 0, 0), $this->slots());
-        $cell = collect($r['cells'])->first(fn ($c) => isset($c['colspan']));
-        $px = $cell['start_px'] + collect($r['segments'])->sum(fn ($g) => $g['gap_px'] + $g['px']);
+        $early = LiveOrderHelper::actualRow($this->trip(-60, -60), $this->slots());   // starts at 12:00, the planned bar starts at 13:00
+        $late = LiveOrderHelper::actualRow($this->trip(28, 28), $this->slots());      // starts at 13:28
 
-        $this->assertGreaterThanOrEqual($px, $cell['colspan'] * 90);
+        $this->assertSame(-90.0, (float) $early['layer']['left'], 'one hour to the left: 90 px');
+        $this->assertSame(42.0, (float) $late['layer']['left'], '28 minutes: 42 px');
+        $this->assertGreaterThan(0, $late['layer']['width']);
     }
 
     public function test_the_order_has_its_own_actual_bar_from_the_first_start_to_the_last_end(): void
@@ -143,7 +143,7 @@ class LiveScheduleActualTest extends TestCase
         $this->assertSame('#198754', $bar['color'], 'early is green');
         $this->assertFalse($bar['running']);
         $this->assertStringContainsString('(planned 01:00 PM to 01:40 PM)', $bar['title']);
-        $this->assertNotSame([], array_filter($bar['cells'], fn ($c) => isset($c['colspan'])));
+        $this->assertSame(-90.0, (float) $bar['layer']['left'], 'the order bar starts one hour before the planned order bar');
     }
 
     public function test_the_order_has_no_actual_bar_while_no_trip_has_started(): void

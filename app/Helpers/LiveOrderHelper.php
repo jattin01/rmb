@@ -186,7 +186,7 @@ class LiveOrderHelper
      * A difference is actual minus planned in minutes (negative = early); within the tolerance a trip is on time.
      *
      * @param array<int, array> $slots the hour columns of the chart
-     * @return array{state: string, text: string, detail: ?string, result: ?string, startDiff: ?int, endDiff: ?int, cells: array, segments: array}
+     * @return array{state: string, text: string, detail: ?string, result: ?string, startDiff: ?int, endDiff: ?int, layer: ?array, segments: array}
      */
     public static function actualRow(array $v, array $slots): array
     {
@@ -244,41 +244,39 @@ class LiveOrderHelper
             $detail = 'started ' . $arrow($startDiff);
         }
 
-        // The cells of the row: the same hour columns as the planned bar; the bar starts in the hour of the actual start.
-        $cells = [];
+        // The bar is drawn in the cell of the planned bar (the same row), from the actual start: its left is counted from the start of that cell.
+        $layer = null;
         if ($actualStart && $segments) {
-            $cells = self::barCells($actualStart, array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments)), $slots);
+            $left = self::offsetFrom($actualStart, Carbon::parse($v['planned_loading_start']), $slots);
+            $layer = $left === null ? null : ['left' => $left, 'width' => round(array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments)), 1)];
         }
 
-        return ['state' => $state, 'text' => $text, 'detail' => $detail, 'result' => $result, 'startDiff' => $startDiff, 'endDiff' => $endDiff, 'cells' => $cells, 'segments' => $segments];
+        return ['state' => $state, 'text' => $text, 'detail' => $detail, 'result' => $result, 'startDiff' => $startDiff, 'endDiff' => $endDiff, 'layer' => $layer, 'segments' => $segments];
     }
 
     /**
-     * The cells of a bar that starts at $start and is $widthPx wide (1.5 px a minute): the same hour columns as the planned bars (90 px an hour).
-     * The cell must hold the offset in the hour and the whole bar, or the end of the bar is cut off.
+     * Where a bar that starts at $start sits, in pixels, counted from the left edge of the cell where the planned bar starts ($plannedStart):
+     * the chart has one column of 90 px an hour (1.5 px a minute) and a bar starts in the column of its start hour. Negative = to the left.
+     * Null when the start is outside the hours of the chart.
      *
      * @param array<int, array> $slots
-     * @return array<int, array>
      */
-    private static function barCells(Carbon $start, float $widthPx, array $slots): array
+    private static function offsetFrom(Carbon $start, Carbon $plannedStart, array $slots): ?float
     {
-        $offset = (int) $start->format('i');
-        $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil(($offset * 1.5 + $widthPx) / 90)));
-        $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $start->timestamp);
-        $cells = [];
-        $skip = 1;
-        foreach ($slots as $slot) {
-            if ($hour == $slot['end_time_date']) {
-                $cells[] = ['colspan' => $colspan, 'start_px' => round($offset * 1.5, 1), 'stripe' => range(1, $colspan * 6)];
-                $skip = $colspan;
-            } elseif ($skip > 1) {
-                $skip--;
-            } else {
-                $cells[] = ['null'];
+        $index = function (Carbon $t) use ($slots) {
+            $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $t->timestamp);
+            foreach ($slots as $i => $slot) {
+                if ($hour == $slot['end_time_date']) {
+                    return $i;
+                }
             }
-        }
 
-        return $cells;
+            return null;
+        };
+        $a = $index($start);
+        $p = $index($plannedStart);
+
+        return $a === null || $p === null ? null : round(($a - $p) * 90 + (int) $start->format('i') * 1.5, 1);
     }
 
     /**
@@ -314,8 +312,15 @@ class LiveOrderHelper
             ? Carbon::parse($order['planned_start_time'])->format('h:i A') . ' to ' . Carbon::parse($order['planned_end_time'])->format('h:i A') : null;
         $range = $start->format('h:i A') . ' - ' . ($done ? $end->format('h:i A') : 'now');
 
+        // The cell of the planned order bar starts in the hour of the earlier of the delivery time and the planned start.
+        $cellStart = ! empty($order['planned_start_time']) ? Carbon::parse($order['planned_start_time']) : $start;
+        if (! empty($order['delivery_date']) && Carbon::parse($order['delivery_date'])->lt($cellStart)) {
+            $cellStart = Carbon::parse($order['delivery_date']);
+        }
+        $left = self::offsetFrom($start, $cellStart->copy()->minute(0), $slots);
+
         return [
-            'cells' => self::barCells($start, $px, $slots), 'px' => $px, 'color' => $color, 'running' => ! $done, 'range' => $range,
+            'layer' => $left === null ? null : ['left' => $left, 'width' => $px], 'px' => $px, 'color' => $color, 'running' => ! $done, 'range' => $range,
             'title' => 'Actual ' . $start->format('h:i A') . ' to ' . ($done ? $end->format('h:i A') : 'now') . ($planned ? ' (planned ' . $planned . ')' : ''),
         ];
     }
