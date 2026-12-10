@@ -74,6 +74,7 @@ class TripForecast
         if ($action && $decision) {
             $action['decision'] = ['status' => $decision->status, 'by' => $decision->decider?->name, 'at' => $decision->decided_at?->format('Y-m-d H:i'), 'note' => $decision->note];
         }
+        $comparison = $this->comparison($rows, $now, $tolerance, $forecastFinish);
         $rows = array_map(fn ($r) => array_diff_key($r, ['_model' => 1, '_forecast' => 1]), $rows);
 
         return [
@@ -90,7 +91,66 @@ class TripForecast
             'action' => $action,
             'impacts' => $impacts,
             'trips' => $rows,
+            'comparison' => $comparison,
         ];
+    }
+
+    /**
+     * Expected (planned) start to end against the actual start to end, for every trip and for the whole order.
+     * A trip runs from the start of loading to the end of its last stage. A difference is in minutes: negative = early, positive = late.
+     * An end that has not happened yet is the forecast end (flagged "expected"); a trip that has not started although its planned start has
+     * passed is late by the time since. Within the tolerance a trip is "on time".
+     *
+     * @param array<int, array> $rows
+     * @return array{order: array<string, mixed>, trips: array<int, array<string, mixed>>}
+     */
+    private function comparison(array $rows, Carbon $now, int $tolerance, ?Carbon $orderForecastFinish): array
+    {
+        $label = fn (?int $m) => $m === null ? null : ($m > $tolerance ? 'late' : ($m < -$tolerance ? 'early' : 'on_time'));
+        $fmt = fn (?Carbon $c) => $c?->format('Y-m-d H:i');
+        $trips = [];
+        foreach ($rows as $r) {
+            /** @var LiveOrderSchedule $trip */
+            $trip = $r['_model'];
+            $f = $r['_forecast'];
+            $stages = TripStages::stagesOf($trip);
+            $last = end($stages);
+            $plannedStart = Carbon::parse($trip->planned_loading_start);
+            $plannedEnd = $f['plannedFinish'];
+            $actualStart = $trip->actual_loading_start ? Carbon::parse($trip->actual_loading_start) : null;
+            $actualEnd = $trip->{"actual_{$last}_end"} ? Carbon::parse($trip->{"actual_{$last}_end"}) : null;
+            $startDiff = $actualStart ? (int) $plannedStart->diffInMinutes($actualStart, false) : ($now->gt($plannedStart) ? (int) $plannedStart->diffInMinutes($now, false) : null);
+            $endExpected = $actualEnd === null;
+            $endDiff = $actualStart ? (int) $plannedEnd->diffInMinutes($actualEnd ?? $f['forecastFinish'], false) : ($startDiff !== null ? (int) $f['delay'] : null);
+            $plannedMinutes = (int) $plannedStart->diffInMinutes($plannedEnd);
+            $actualMinutes = $actualStart && $actualEnd ? (int) $actualStart->diffInMinutes($actualEnd) : null;
+            $trips[] = [
+                'trip' => (int) $trip->trip, 'tripId' => (int) $trip->id, 'truck' => (string) $trip->transit_mixer, 'state' => $r['state'],
+                'plannedStart' => $fmt($plannedStart), 'plannedEnd' => $fmt($plannedEnd),
+                'actualStart' => $fmt($actualStart), 'actualEnd' => $fmt($actualEnd), 'expectedEnd' => $endExpected && $actualStart ? $fmt($f['forecastFinish']) : null,
+                'startDiffMinutes' => $startDiff, 'startResult' => $label($startDiff),
+                'endDiffMinutes' => $endDiff, 'endResult' => $label($endDiff), 'endIsExpected' => $endExpected && $endDiff !== null,
+                'plannedMinutes' => $plannedMinutes, 'actualMinutes' => $actualMinutes,
+                'durationDiffMinutes' => $actualMinutes !== null ? $actualMinutes - $plannedMinutes : null,
+                'result' => $label($endDiff),
+            ];
+        }
+        $c = collect($trips);
+        $plannedStart = $c->pluck('plannedStart')->filter()->min();
+        $plannedEnd = $c->pluck('plannedEnd')->filter()->max();
+        $actualStart = $c->pluck('actualStart')->filter()->min();
+        $allDone = $c->isNotEmpty() && $c->every(fn ($t) => $t['actualEnd'] !== null);
+        $actualEnd = $allDone ? $c->pluck('actualEnd')->max() : null;
+        $startDiff = $actualStart ? (int) Carbon::parse($plannedStart)->diffInMinutes(Carbon::parse($actualStart), false) : ($plannedStart && $now->gt(Carbon::parse($plannedStart)) ? (int) Carbon::parse($plannedStart)->diffInMinutes($now, false) : null);
+        $expectedEnd = $actualEnd ?? ($actualStart ? $fmt($orderForecastFinish) : null);
+        $endDiff = $plannedEnd && $expectedEnd ? (int) Carbon::parse($plannedEnd)->diffInMinutes(Carbon::parse($expectedEnd), false) : null;
+
+        return ['order' => [
+            'plannedStart' => $plannedStart, 'plannedEnd' => $plannedEnd, 'actualStart' => $actualStart, 'actualEnd' => $actualEnd,
+            'expectedEnd' => $actualEnd === null ? $expectedEnd : null,
+            'startDiffMinutes' => $startDiff, 'startResult' => $label($startDiff), 'endDiffMinutes' => $endDiff, 'endResult' => $label($endDiff), 'endIsExpected' => $actualEnd === null && $endDiff !== null,
+            'done' => $allDone,
+        ], 'trips' => $trips];
     }
 
     /** @return array<string, mixed> */

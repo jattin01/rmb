@@ -217,4 +217,77 @@ class ForecastTest extends TestCase
     {
         $this->actingAs($this->admin)->getJson(route('web.liveOrder.forecast', $this->order->id))->assertOk()->assertJsonStructure(['originalFinish', 'forecastFinish', 'delayMinutes', 'status', 'whereLost', 'trips']);
     }
+
+    /** Finishes the first trip: every stage starts and ends $startShift minutes after its plan (negative = early); the last stage ends $endShift minutes after its plan. */
+    private function finishTrip(int $startShift, int $endShift): void
+    {
+        $t = $this->trip;
+        $cols = [];
+        $stages = TripStages::STAGES;
+        foreach ($stages as $s) {
+            $isLast = $s === end($stages);
+            $cols["actual_{$s}_start"] = Carbon::parse($t->{"planned_{$s}_start"})->addMinutes($startShift);
+            $cols["actual_{$s}_end"] = Carbon::parse($t->{"planned_{$s}_end"})->addMinutes($isLast ? $endShift : $startShift);
+            $cols["actual_{$s}_time"] = $this->planned($t, $s);
+        }
+        $t->forceFill($cols)->save();
+        $this->trip = $t->fresh();
+    }
+
+    private function compare(): array
+    {
+        return collect($this->forecast()['comparison']['trips'])->firstWhere('tripId', $this->trip->id);
+    }
+
+    public function test_a_trip_that_went_early_shows_planned_against_actual_and_how_early(): void
+    {
+        $this->movePlan(3 * 60);        // planned 108 minutes from now
+        $this->finishTrip(-60, -60);    // it all happened an hour early
+        $c = $this->compare();
+
+        $this->assertSame(-60, $c['startDiffMinutes']);
+        $this->assertSame('early', $c['startResult']);
+        $this->assertSame(-60, $c['endDiffMinutes']);
+        $this->assertSame('early', $c['result']);
+        $this->assertFalse($c['endIsExpected']);
+        $this->assertNotNull($c['actualEnd']);
+        $this->assertSame($c['plannedMinutes'], $c['actualMinutes']);
+        $this->assertSame(0, $c['durationDiffMinutes']);
+    }
+
+    public function test_a_trip_that_went_late_shows_how_late_and_the_longer_duration(): void
+    {
+        $this->finishTrip(0, 25);       // started on plan, the last stage ended 25 minutes late
+        $c = $this->compare();
+
+        $this->assertSame(0, $c['startDiffMinutes']);
+        $this->assertSame('on_time', $c['startResult']);
+        $this->assertSame(25, $c['endDiffMinutes']);
+        $this->assertSame('late', $c['endResult']);
+        $this->assertSame(25, $c['durationDiffMinutes']);
+        $order = $this->forecast()['comparison']['order'];
+        $this->assertFalse($order['done'], 'the other trip has not started');
+    }
+
+    public function test_a_trip_not_started_after_its_planned_start_is_late_so_far_and_has_no_actual_times(): void
+    {
+        $c = $this->compare();   // planned to start 72 minutes ago, not started
+
+        $this->assertNull($c['actualStart']);
+        $this->assertSame(72, $c['startDiffMinutes']);
+        $this->assertSame('late', $c['startResult']);
+        $this->assertSame('late', $c['result']);
+        $this->assertTrue($c['endIsExpected']);
+        $this->assertNull($c['actualMinutes']);
+    }
+
+    public function test_a_trip_not_due_yet_has_no_difference(): void
+    {
+        $this->movePlan(3 * 60);
+        $c = $this->compare();
+
+        $this->assertNull($c['startDiffMinutes']);
+        $this->assertNull($c['result']);
+        $this->assertNull($c['actualStart']);
+    }
 }

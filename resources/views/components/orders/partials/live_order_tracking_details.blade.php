@@ -635,11 +635,34 @@
 
     function ofTime(value) { return value ? value.slice(11) : '-'; }
 
+    // Expected (planned) start to end against the actual start to end, with the difference: early, on time or late.
+    function ofDiff(minutes, expected) {
+        if (minutes === null || minutes === undefined) { return '<span class="text-muted">-</span>'; }
+        var color = minutes > 10 ? '#d6293e' : (minutes < -10 ? '#198754' : '#6f6f6f');
+        var text = Math.abs(minutes) <= 10 ? 'on time' : (minutes < 0 ? Math.abs(minutes) + ' min early' : minutes + ' min late');
+        return '<span style="color:' + color + '; font-weight: 600;">' + text + '</span>' + (expected ? ' <span class="text-muted small">(expected)</span>' : '');
+    }
+
+    function ofCompareRow(label, c) {
+        var actual = c.actualStart ? ofTime(c.actualStart) + ' - ' + (c.actualEnd ? ofTime(c.actualEnd) : (c.expectedEnd ? ofTime(c.expectedEnd) + ' <span class="text-muted small">(expected)</span>' : '...')) : '<span class="text-muted">not started</span>';
+        var duration = c.plannedMinutes !== undefined ? c.plannedMinutes + ' min' + (c.actualMinutes !== null && c.actualMinutes !== undefined ? ' / ' + c.actualMinutes + ' min' : '') : '';
+        return '<tr><td>' + label + '</td><td>' + ofTime(c.plannedStart) + ' - ' + ofTime(c.plannedEnd) + '</td><td>' + actual + '</td><td>' + ofDiff(c.startDiffMinutes, false) + '</td><td>' + ofDiff(c.endDiffMinutes, c.endIsExpected) + '</td><td>' + duration + '</td></tr>';
+    }
+
+    function ofCompareTable(data) {
+        if (!data.comparison) { return ''; }
+        var rows = ofCompareRow('<b>Order</b>', data.comparison.order);
+        data.comparison.trips.forEach(function (t) { rows += ofCompareRow(otEscape(t.truck) + ' &middot; trip ' + t.trip, t); });
+        return '<p style="margin: 0 0 .25rem; font-weight: 600;">Planned and actual</p>'
+            + '<p style="margin: 0 0 .5rem; font-size: 12.5px; color: #8a8a8a;">From the start of loading to the end of the last stage. Early or late is the actual time against the planned time; within ' + data.toleranceMinutes + ' min it is on time.</p>'
+            + '<div class="table-responsive" style="margin-bottom: 1rem;"><table class="table general-table"><thead><tr><th>Trip</th><th>Planned</th><th>Actual</th><th>Start</th><th>End</th><th>Duration (planned / actual)</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
     function renderOrderForecast(data) {
         var box = document.getElementById('orderForecastBody');
         if (!box) { return; }
         if (data.status === 'not_started') {
-            box.innerHTML = '<span class="text-muted">No trip of this order has started yet. Planned finish ' + ofTime(data.originalFinish) + '.</span>';
+            box.innerHTML = '<span class="text-muted">No trip of this order has started yet. Planned finish ' + ofTime(data.originalFinish) + '.</span>' + '<div style="margin-top: 1rem;">' + ofCompareTable(data) + '</div>';
             return;
         }
         var late = data.delayMinutes > data.toleranceMinutes || (data.action !== null);
@@ -649,6 +672,7 @@
             + '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (late ? '#d6293e' : '#198754') + ';">' + (data.delayMinutes > 0 ? '+' : '') + data.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Delay of the order</span></div>'
             + (data.worstTrip ? '<div style="background:#F3F3F1; border-radius:12px; padding:.8rem 1rem;"><b style="display:block; font-size:20px; color:' + (data.worstTrip.delayMinutes > data.toleranceMinutes ? '#d6293e' : '#198754') + ';">' + (data.worstTrip.delayMinutes > 0 ? '+' : '') + data.worstTrip.delayMinutes + ' min</b><span style="font-size:12px; color:#6f6f6f;">Furthest behind: trip ' + data.worstTrip.trip + ' of ' + otEscape(data.worstTrip.truck) + '</span></div>' : '')
             + '</div>';
+        html += ofCompareTable(data);
         if (data.whereLost.length) {
             html += '<p style="margin: 0 0 .25rem; font-weight: 600;">Where the time was lost</p><ul style="margin: 0 0 1rem; padding-left: 1.2rem;">'
                 + data.whereLost.map(function (w) { return '<li>' + otEscape(w.label) + ': ' + w.minutes + ' min over plan</li>'; }).join('') + '</ul>';
