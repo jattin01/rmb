@@ -117,4 +117,14 @@ class LiveScheduleActualTest extends TestCase
         $this->assertSame('not_started', LiveOrderHelper::orderActualStatus([$none, $none])['state']);
         $this->assertSame('not_started', LiveOrderHelper::orderActualStatus([])['state']);
     }
+
+    public function test_the_cell_of_the_bar_is_wide_enough_for_every_segment(): void
+    {
+        // Short stages are drawn at least 3 px wide: the cell must still hold them all, or the end of the bar is cut off.
+        $r = LiveOrderHelper::actualRow($this->trip(28 - 0, 0), $this->slots());
+        $cell = collect($r['cells'])->first(fn ($c) => isset($c['colspan']));
+        $px = $cell['start_px'] + collect($r['segments'])->sum(fn ($g) => $g['gap_px'] + $g['px']);
+
+        $this->assertGreaterThanOrEqual($px, $cell['colspan'] * 90);
+    }
 }

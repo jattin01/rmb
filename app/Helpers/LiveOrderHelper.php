@@ -246,9 +246,10 @@ class LiveOrderHelper
         // The cells of the row: the same hour columns as the planned bar; the bar starts in the hour of the actual start.
         $cells = [];
         if ($actualStart && $segments) {
-            $total = array_sum(array_map(fn ($g) => ($g['gap_px'] + $g['px']) / 1.5, $segments));
             $offset = (int) $actualStart->format('i');
-            $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil(($offset + $total) / 60)));
+            // One hour column is 90 px wide (1.5 px a minute): the cell must hold the offset in the hour and every segment.
+            $totalPx = $offset * 1.5 + array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments));
+            $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil($totalPx / 90)));
             $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $actualStart->timestamp);
             $skip = 1;
             foreach ($slots as $slot) {
