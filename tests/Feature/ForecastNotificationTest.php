@@ -73,6 +73,7 @@ class ForecastNotificationTest extends TestCase
         $this->assertStringContainsString($this->order->order_no, $n->title);
         $this->assertNotNull($n->url);
         $this->assertNull($n->read_at);
+        $this->assertSame(ScheduleClock::now()->format('Y-m-d H:i'), $n->created_at->format('Y-m-d H:i'), 'the time of a notification is the company clock');
     }
 
     public function test_nobody_is_told_when_nothing_is_late(): void

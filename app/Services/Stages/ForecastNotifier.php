@@ -46,7 +46,7 @@ class ForecastNotifier
                 continue;
             }
             LiveForecastNotification::create([
-                'group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'user_id' => $user->id, 'type' => LiveForecastNotification::LATE, 'action_key' => $action['key'],
+                'group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'user_id' => $user->id, 'type' => LiveForecastNotification::LATE, 'action_key' => $action['key'], 'created_at' => ScheduleClock::now(), 'updated_at' => ScheduleClock::now(),
                 'title' => 'Order ' . $order->order_no . ' is late: your decision is needed',
                 'body' => $action['text'], 'url' => $this->url($order),
             ]);
@@ -63,7 +63,7 @@ class ForecastNotifier
         $dispatch = $this->people((array) config('wialon.forecast.dispatch_roles', config('wialon.forecast.approver_roles', [])), $order)->where('id', '!=', $decider->id);
         foreach ($dispatch as $user) {
             LiveForecastNotification::create([
-                'group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'user_id' => $user->id, 'type' => LiveForecastNotification::DECISION, 'action_key' => $actionKey,
+                'group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'user_id' => $user->id, 'type' => LiveForecastNotification::DECISION, 'action_key' => $actionKey, 'created_at' => ScheduleClock::now(), 'updated_at' => ScheduleClock::now(),
                 'title' => 'Order ' . $order->order_no . ': ' . ($status === 'approved' ? 'approved' : 'rejected') . ' by ' . $decider->name,
                 'body' => ($status === 'approved' ? 'Approved: ' : 'Rejected: ') . $actionText . ($status === 'approved' ? ' Dispatch carries it out.' : ''), 'url' => $this->url($order),
             ]);

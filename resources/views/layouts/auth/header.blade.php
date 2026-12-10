@@ -47,7 +47,7 @@
 								</div>
 							</div>
 
-							<div class="notify-detil" id = "forecastNotificationContainer"></div>
+							<div class="notify-detil" id = "forecastNotificationContainer" style="height: auto; min-height: 0; max-height: 300px; overflow-y: auto;"></div>
 
 							<div class="notify-detil" id = "mainNotificationContainer">
 							</div>
@@ -209,10 +209,11 @@
         function render(d) {
             dot.classList.toggle('hidden_content', !d.unread);
             var html = d.items.map(function (n) {
-                var icon = n.type === 'late' ? '#d6293e' : '#198754';
+                // The same look as the other notifications: the truck icon, one line of text, the date, a dot while it is unread.
+                var when = (typeof moment === 'function' && n.at) ? moment(n.at, 'YYYY-MM-DD HH:mm').format('DD MMM, YYYY h:mm A') : esc(n.at);
                 return '<div class="new-notificationcontentbox mt-4 mb-4" style="cursor:pointer;" onclick="forecastNotificationOpen(' + n.id + ', ' + (n.url ? "'" + esc(n.url) + "'" : 'null') + ')">'
-                    + '<div class="row"><div class="col-md-2 col-3"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-top:6px;background:' + icon + ';"></span></div>'
-                    + '<div class="col-md-9 col-8"><h6 style="' + (n.read ? '' : 'font-weight:700;') + '">' + esc(n.title) + '</h6><p style="margin:0;font-size:12.5px;color:#6f6f6f;">' + esc(n.body) + '</p><h4>' + esc(n.at) + '</h4></div>'
+                    + '<div class="row"><div class="col-md-2 col-3"><img src="{{ asset('assets/img/transit_mixer_icon.svg') }}" alt=""></div>'
+                    + '<div class="col-md-9 col-8"><h6>' + esc(n.title) + ': ' + esc(n.body) + '</h6><h4>' + when + '</h4></div>'
                     + (n.read ? '' : '<div class="col-md-1 col-1 text-right"><i class="fa fa-circle" aria-hidden="true"></i></div>') + '</div></div>';
             }).join('');
             box.innerHTML = html;
