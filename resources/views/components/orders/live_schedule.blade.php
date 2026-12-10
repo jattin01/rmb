@@ -10,7 +10,8 @@
     .actual-badge.actual-state-running { background: #ECECFB; color: #4B48C8; }
     .actual-badge.actual-on_time, .actual-badge.actual-early { background: #E8F5EE; color: #146C43; }
     .actual-badge.actual-late { background: #FDECEE; color: #B02A37; }
-    .actual-chart.progress { height: 8px; background: transparent; border-radius: 0; position: relative; overflow: visible; margin-top: 6px; margin-bottom: 6px; }
+    .actual-chart.progress { height: 8px; background: transparent; border-radius: 0; position: relative; overflow: visible; width: max-content; margin-top: 6px; margin-bottom: 6px; }
+    .actual-chart .actual-seg, .actual-chart .actual-gap, .actual-chart .actual-end { flex: 0 0 auto; }
     .actual-chart .actual-seg { height: 8px; border-radius: 0; border-right: 1px solid #fff; }
     .actual-chart .actual-gap { height: 8px; background: transparent; }
     .actual-chart .actual-running { opacity: .85; background-image: linear-gradient(90deg, rgba(255,255,255,.35) 0, rgba(255,255,255,0) 100%); }
