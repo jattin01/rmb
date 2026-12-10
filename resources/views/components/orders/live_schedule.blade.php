@@ -16,6 +16,23 @@
     .actual-layer .actual-end-late { background: #D6293E; }
     .plan-faded .constructions-chart .progress-bar { opacity: .38; }
 </style>
+<script>
+    // The chart opens where the work is: the earliest bar on the screen (planned or actual), not at the start of the day.
+    (function () {
+        function focusChart() {
+            var table = document.querySelector('.chart-table');
+            var box = table ? table.closest('.table-responsive') : null;
+            if (!box) { return; }
+            var origin = box.getBoundingClientRect().left - box.scrollLeft;
+            var lefts = [];
+            box.querySelectorAll('.main-progressbox .progress, .actual-layer').forEach(function (el) {
+                if (el.offsetWidth) { lefts.push(el.getBoundingClientRect().left - origin); }
+            });
+            if (lefts.length) { box.scrollLeft = Math.max(0, Math.min.apply(null, lefts) - 300); }
+        }
+        window.addEventListener('load', function () { setTimeout(focusChart, 300); });
+    })();
+</script>
 
     <section class="content">
         <div class="container-fluid">
