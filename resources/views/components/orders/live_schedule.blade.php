@@ -1,5 +1,23 @@
 @extends('layouts.auth.app')
 @section('content')
+<style>
+    /* Actual bars and the status of a trip / order on the Live Schedule: green = on time or early, red = late, indigo = running, grey = not started. */
+    .actual-row td { padding-top: 2px; padding-bottom: 2px; vertical-align: middle; }
+    .actual-row td:first-child { white-space: normal; }
+    .actual-label { font-size: 11px; color: #8a8a8a; margin-right: .4rem; text-transform: uppercase; letter-spacing: .03em; }
+    .actual-detail { display: block; font-size: 11px; color: #8a8a8a; margin-top: 1px; }
+    .actual-badge { display: inline-block; font-size: 11.5px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px; background: #F3F3F1; color: #6f6f6f; }
+    .actual-badge.actual-state-running { background: #ECECFB; color: #4B48C8; }
+    .actual-badge.actual-on_time, .actual-badge.actual-early { background: #E8F5EE; color: #146C43; }
+    .actual-badge.actual-late { background: #FDECEE; color: #B02A37; }
+    .actual-chart.progress { height: 8px; background: transparent; border-radius: 0; position: relative; overflow: visible; margin-top: 6px; margin-bottom: 6px; }
+    .actual-chart .actual-seg { height: 8px; border-radius: 0; border-right: 1px solid #fff; }
+    .actual-chart .actual-gap { height: 8px; background: transparent; }
+    .actual-chart .actual-running { opacity: .85; background-image: linear-gradient(90deg, rgba(255,255,255,.35) 0, rgba(255,255,255,0) 100%); }
+    .actual-chart .actual-end { width: 3px; height: 14px; margin-top: -3px; border-radius: 2px; background: #146C43; }
+    .actual-chart .actual-end-late { background: #D6293E; }
+    .actual-none { font-size: 11.5px; color: #a0a0a0; }
+</style>
 
     <section class="content">
         <div class="container-fluid">
@@ -189,6 +207,9 @@
                                                                     {{ count($res['schedule']) }} </span>
                                                                 <span class="text small">&nbsp; &nbsp; Pumps:
                                                                     {{ ($res['pump_qty']) }} </span>
+                                                                @if (isset($res['actual_status']))
+                                                                    <div class="mt-1"><span class="actual-badge actual-{{ $res['actual_status']['result'] ?? 'none' }} actual-state-{{ $res['actual_status']['state'] }}" title="Status of the order from its trips">{{ $res['actual_status']['text'] }}</span></div>
+                                                                @endif
 
                                                             </td>
                                                             @foreach ($res['resultData'] as $resData)
@@ -613,6 +634,53 @@
                                                                     @endforeach
 
                                                                 </tr>
+                                                                @if (isset($sch['actual_row']))
+                                                                    @php($act = $sch['actual_row'])
+                                                                    <tr class = "schedule-graph-hidden schedule-graph-{{ $res['order_no'] }} actual-row">
+                                                                        <td>
+                                                                            <span class="actual-label">Actual</span>
+                                                                            <span class="actual-badge actual-{{ $act['result'] ?? 'none' }} actual-state-{{ $act['state'] }}">{{ $act['text'] }}</span>
+                                                                            @if ($act['detail'])
+                                                                                <span class="actual-detail">{{ $act['detail'] }}</span>
+                                                                            @endif
+                                                                        </td>
+                                                                        @forelse ($act['cells'] as $actCell)
+                                                                            <td colspan="{{ isset($actCell['colspan']) ? $actCell['colspan'] : 1 }}">
+                                                                                @if (isset($actCell['colspan']))
+                                                                                    <div class="main-progressbox">
+                                                                                        <div class="progress actual-chart ml" style="margin-left:{{ $actCell['start_px'] }}px;">
+                                                                                            @foreach ($act['segments'] as $seg)
+                                                                                                @if ($seg['gap_px'] > 0)
+                                                                                                    <div class="actual-gap" style="width: {{ $seg['gap_px'] }}px;"></div>
+                                                                                                @endif
+                                                                                                <div class="progress-bar actual-seg {{ $seg['running'] ? 'actual-running' : '' }}" data-toggle="tooltip" data-placement="bottom" title="{{ $seg['title'] }}" role="progressbar" style="width: {{ $seg['px'] }}px; background: {{ $seg['color'] }};"></div>
+                                                                                            @endforeach
+                                                                                            @if ($act['state'] === 'completed')
+                                                                                                <div class="actual-end actual-end-{{ $act['result'] ?? 'on_time' }}" title="{{ $act['text'] }}"></div>
+                                                                                            @endif
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="stip-bgmainebox">
+                                                                                        @foreach ($actCell['stripe'] as $stripeAct)
+                                                                                            <span class="{{ $stripeAct % 2 !== 0 ? 'white-stip' : 'frist-stip' }}"></span>
+                                                                                        @endforeach
+                                                                                    </div>
+                                                                                @else
+                                                                                    <div class="stip-bgmainebox">
+                                                                                        <span class="white-stip"></span>
+                                                                                        <span class="frist-stip"></span>
+                                                                                        <span class="white-stip"></span>
+                                                                                        <span class="frist-stip"></span>
+                                                                                        <span class="white-stip"></span>
+                                                                                        <span class="frist-stip"></span>
+                                                                                    </div>
+                                                                                @endif
+                                                                            </td>
+                                                                        @empty
+                                                                            <td colspan="30"><span class="actual-none">Not started: no actual time yet.</span></td>
+                                                                        @endforelse
+                                                                    </tr>
+                                                                @endif
                                                             @endforeach
 
                                                             @foreach ($res['pump_schedule'] as $psch)

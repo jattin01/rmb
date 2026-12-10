@@ -101,7 +101,10 @@ class LiveOrderHelper
                 //Set graph data
                 $data[$key]['schedule'][$valkey]['resultData'] = $scheduleData;
                 $data[$key]['schedule'][$valkey]['stripe_data'] = $scheduleStripeData;
+                // The actual bar and the status of the trip (read only: from the actual stage times).
+                $data[$key]['schedule'][$valkey]['actual_row'] = self::actualRow($scheduleVal, $slots);
             }
+            $data[$key]['actual_status'] = self::orderActualStatus(array_column($data[$key]['schedule'] ?? [], 'actual_row'));
             $pSchArray = [];
             $pumpScheduleData = [];
             $pumpScheduleStripeData = [];
@@ -171,6 +174,124 @@ class LiveOrderHelper
             'heading' => $slots,
             'resData' => $data,
         ];
+    }
+
+    /** The colour of every stage on the chart (the same as the planned bars). */
+    private const STAGE_COLORS = ['loading' => '#3BCAFF', 'qc' => '#DF84FF', 'travel' => '#BC00FF', 'insp' => '#00C985', 'pouring' => '#6762F1', 'cleaning' => '#252198', 'return' => '#79E7C2'];
+
+    /**
+     * The actual bar and the status of one truck trip, from its actual stage times: every stage that has started is drawn from its actual
+     * start to its actual end (a stage in progress to now). It only reads; the planned times and the schedule are never changed.
+     * A difference is actual minus planned in minutes (negative = early); within the tolerance a trip is on time.
+     *
+     * @param array<int, array> $slots the hour columns of the chart
+     * @return array{state: string, text: string, detail: ?string, result: ?string, startDiff: ?int, endDiff: ?int, cells: array, segments: array}
+     */
+    public static function actualRow(array $v, array $slots): array
+    {
+        $now = \App\Helpers\ScheduleClock::now();
+        $tolerance = max(0, (int) config('wialon.forecast.tolerance_minutes', 10));
+        $labels = \App\Services\Stages\OrderStages::LABELS;
+        $stages = ($v['cleaning_place'] ?? 'site') === 'plant' ? \App\Services\Stages\TripStages::PLANT_CLEANING_STAGES : \App\Services\Stages\TripStages::STAGES;
+        $label = fn (?int $m) => $m === null ? null : ($m > $tolerance ? 'late' : ($m < -$tolerance ? 'early' : 'on_time'));
+        $minutes = fn (int $m) => abs($m) . ' min';
+
+        $plannedStart = Carbon::parse($v['planned_loading_start']);
+        $last = end($stages);
+        $plannedEnd = Carbon::parse($v["planned_{$last}_end"] ?? $v['planned_return_end']);
+        $actualStart = ! empty($v['actual_loading_start']) ? Carbon::parse($v['actual_loading_start']) : null;
+        $actualEnd = ! empty($v["actual_{$last}_end"]) ? Carbon::parse($v["actual_{$last}_end"]) : null;
+
+        $segments = [];
+        $running = null;
+        $cursor = null;
+        foreach ($stages as $s) {
+            if (empty($v["actual_{$s}_start"])) {
+                continue;
+            }
+            $from = Carbon::parse($v["actual_{$s}_start"]);
+            $isRunning = empty($v["actual_{$s}_end"]);
+            $to = $isRunning ? $now->copy()->max($from) : Carbon::parse($v["actual_{$s}_end"]);
+            $gap = $cursor ? max(0, (int) $cursor->diffInMinutes($from, false)) : 0;
+            $segments[] = [
+                'stage' => $s, 'label' => $labels[$s] ?? $s, 'color' => self::STAGE_COLORS[$s] ?? '#999999',
+                'gap_px' => round($gap * 1.5, 1), 'px' => max(3, round(1.5 * $from->diffInMinutes($to), 1)), 'running' => $isRunning,
+                'title' => ($labels[$s] ?? $s) . ' ' . $from->format('h:i A') . ' to ' . ($isRunning ? 'now' : $to->format('h:i A')) . ' (' . $from->diffInMinutes($to) . ' min)',
+            ];
+            $running = $isRunning ? $s : $running;
+            $cursor = $to;
+        }
+
+        $startDiff = $actualStart ? (int) $plannedStart->diffInMinutes($actualStart, false) : ($now->gt($plannedStart) ? (int) $plannedStart->diffInMinutes($now, false) : null);
+        $endDiff = $actualEnd ? (int) $plannedEnd->diffInMinutes($actualEnd, false) : null;
+        $arrow = fn (?int $m) => $m === null ? '' : ($m > $tolerance ? '▲ ' . $minutes($m) . ' late' : ($m < -$tolerance ? '▼ ' . $minutes($m) . ' early' : 'on time'));
+
+        if (! $actualStart) {
+            $state = 'not_started';
+            $result = $label($startDiff);
+            $text = $result === 'late' ? 'Not started · ' . $arrow($startDiff) . ' to start' : 'Not started';
+            $detail = null;
+        } elseif ($actualEnd) {
+            $state = 'completed';
+            $result = $label($endDiff);
+            $text = 'Completed · ' . $arrow($endDiff);
+            $detail = 'started ' . $arrow($startDiff);
+        } else {
+            $state = 'running';
+            $result = $label($startDiff);
+            $text = 'Running · ' . ($labels[$running] ?? '');
+            $detail = 'started ' . $arrow($startDiff);
+        }
+
+        // The cells of the row: the same hour columns as the planned bar; the bar starts in the hour of the actual start.
+        $cells = [];
+        if ($actualStart && $segments) {
+            $total = array_sum(array_map(fn ($g) => ($g['gap_px'] + $g['px']) / 1.5, $segments));
+            $offset = (int) $actualStart->format('i');
+            $colspan = min(self::MAX_GRAPH_HOURS, max(1, (int) ceil(($offset + $total) / 60)));
+            $hour = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, $actualStart->timestamp);
+            $skip = 1;
+            foreach ($slots as $slot) {
+                if ($hour == $slot['end_time_date']) {
+                    $cells[] = ['colspan' => $colspan, 'start_px' => round($offset * 1.5, 1), 'stripe' => range(1, $colspan * 6)];
+                    $skip = $colspan;
+                } elseif ($skip > 1) {
+                    $skip--;
+                } else {
+                    $cells[] = ['null'];
+                }
+            }
+        }
+
+        return ['state' => $state, 'text' => $text, 'detail' => $detail, 'result' => $result, 'startDiff' => $startDiff, 'endDiff' => $endDiff, 'cells' => $cells, 'segments' => $segments];
+    }
+
+    /**
+     * The status of the order from the status of its trips: not started, running (how many trips are done) or completed, and whether it is late.
+     *
+     * @param array<int, array> $rows the actual_row of every truck trip
+     * @return array{state: string, text: string, result: ?string}
+     */
+    public static function orderActualStatus(array $rows): array
+    {
+        $n = count($rows);
+        if ($n === 0) {
+            return ['state' => 'not_started', 'text' => 'Not started', 'result' => null];
+        }
+        $done = count(array_filter($rows, fn ($r) => $r['state'] === 'completed'));
+        $started = count(array_filter($rows, fn ($r) => $r['state'] !== 'not_started'));
+        $late = count(array_filter($rows, fn ($r) => $r['result'] === 'late'));
+        $early = count(array_filter($rows, fn ($r) => $r['result'] === 'early'));
+        $result = $late ? 'late' : ($early && $done === $n ? 'early' : ($started ? 'on_time' : null));
+
+        if ($done === $n) {
+            return ['state' => 'completed', 'text' => 'Completed' . ($late ? ' · ' . $late . ' of ' . $n . ' trips late' : ($early ? ' · early' : ' · on time')), 'result' => $result];
+        }
+        if ($started) {
+            return ['state' => 'running', 'text' => 'Running · ' . $done . ' of ' . $n . ' trips done' . ($late ? ' · ' . $late . ' late' : ''), 'result' => $result];
+        }
+
+        return ['state' => 'not_started', 'text' => 'Not started' . ($late ? ' · ' . $late . ' late to start' : ''), 'result' => $result];
     }
 
     public static function selectedOrdersData(array $value): array

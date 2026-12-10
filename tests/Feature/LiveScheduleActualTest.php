@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Helpers\CommonHelper;
+use App\Helpers\LiveOrderHelper;
+use App\Helpers\ScheduleClock;
+use App\Services\Stages\TripStages;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+/**
+ * Live Schedule: the actual bar and the status of a trip and of an order, from the actual stage times (read only).
+ *   php artisan test tests/Feature/LiveScheduleActualTest.php
+ */
+class LiveScheduleActualTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private Carbon $day;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->day = ScheduleClock::now()->startOfDay();
+    }
+
+    /** A trip planned at 13:00 with stages of 5 min each (the last, return, 10): every actual stage is $startShift minutes from its plan, the actual end of the last one $endShift minutes from its plan. */
+    private function trip(?int $startShift = null, int $endShift = 0, int $doneStages = 7, bool $inProgress = false): array
+    {
+        $v = ['cleaning_place' => 'site', 'planned_loading_start' => $this->day->copy()->setTime(13, 0)->toDateTimeString()];
+        $t = $this->day->copy()->setTime(13, 0);
+        foreach (TripStages::STAGES as $i => $s) {
+            $len = $s === 'return' ? 10 : 5;
+            $v["planned_{$s}_start"] = $t->toDateTimeString();
+            $v["planned_{$s}_end"] = $t->copy()->addMinutes($len)->toDateTimeString();
+            if ($startShift !== null && $i < $doneStages) {
+                $isLast = $s === 'return';
+                $v["actual_{$s}_start"] = $t->copy()->addMinutes($startShift)->toDateTimeString();
+                $v["actual_{$s}_end"] = $t->copy()->addMinutes($len + ($isLast ? $endShift : $startShift))->toDateTimeString();
+            }
+            if ($inProgress && $startShift !== null && $i === $doneStages) {
+                $v["actual_{$s}_start"] = $t->copy()->addMinutes($startShift)->toDateTimeString();
+            }
+            $t->addMinutes($len);
+        }
+
+        return $v;
+    }
+
+    private function slots(): array
+    {
+        return CommonHelper::divideTimeEqually($this->day->copy()->setTime(0, 0)->format('H:i'), '23:59', $this->day->toDateString());
+    }
+
+    public function test_a_trip_not_started_and_not_due_has_no_bar(): void
+    {
+        $r = LiveOrderHelper::actualRow($this->trip(null), $this->slots());   // planned 13:00 today, the test may run before or after it
+
+        $this->assertSame('not_started', $r['state']);
+        $this->assertSame([], $r['segments']);
+        $this->assertSame([], $r['cells']);
+    }
+
+    public function test_a_trip_that_finished_early_is_completed_and_early_with_a_green_bar(): void
+    {
+        $r = LiveOrderHelper::actualRow($this->trip(-60, -60), $this->slots());
+
+        $this->assertSame('completed', $r['state']);
+        $this->assertSame('early', $r['result']);
+        $this->assertSame(-60, $r['startDiff']);
+        $this->assertSame(-60, $r['endDiff']);
+        $this->assertStringContainsString('▼ 60 min early', $r['text']);
+        $this->assertCount(7, $r['segments']);
+        $this->assertSame('#3BCAFF', $r['segments'][0]['color']);
+        $this->assertNotSame([], array_filter($r['cells'], fn ($c) => isset($c['colspan'])), 'the bar sits in the hour columns of the chart');
+    }
+
+    public function test_a_trip_that_finished_late_shows_how_late(): void
+    {
+        $r = LiveOrderHelper::actualRow($this->trip(0, 25), $this->slots());
+
+        $this->assertSame('completed', $r['state']);
+        $this->assertSame('late', $r['result']);
+        $this->assertSame(25, $r['endDiff']);
+        $this->assertStringContainsString('▲ 25 min late', $r['text']);
+    }
+
+    public function test_a_trip_within_the_tolerance_is_on_time(): void
+    {
+        $r = LiveOrderHelper::actualRow($this->trip(3, 4), $this->slots());
+
+        $this->assertSame('on_time', $r['result']);
+        $this->assertStringContainsString('on time', $r['text']);
+    }
+
+    public function test_a_trip_with_a_stage_in_progress_is_running_in_that_stage(): void
+    {
+        $r = LiveOrderHelper::actualRow($this->trip(-300, 0, 3, true), $this->slots());   // loading, plant QC and travel are done, the site QC has started and not ended
+
+        $this->assertSame('running', $r['state']);
+        $this->assertSame('Running · Site QC (inspection)', $r['text']);
+        $this->assertCount(4, $r['segments']);
+        $this->assertTrue($r['segments'][3]['running']);
+    }
+
+    public function test_the_order_status_comes_from_its_trips(): void
+    {
+        $done = LiveOrderHelper::actualRow($this->trip(0, 0), $this->slots());
+        $late = LiveOrderHelper::actualRow($this->trip(0, 30), $this->slots());
+        $none = LiveOrderHelper::actualRow($this->trip(null), $this->slots());
+
+        $this->assertSame('completed', LiveOrderHelper::orderActualStatus([$done, $done])['state']);
+        $this->assertSame('late', LiveOrderHelper::orderActualStatus([$done, $late])['result']);
+        $this->assertSame('running', LiveOrderHelper::orderActualStatus([$done, $none])['state']);
+        $this->assertSame('not_started', LiveOrderHelper::orderActualStatus([$none, $none])['state']);
+        $this->assertSame('not_started', LiveOrderHelper::orderActualStatus([])['state']);
+    }
+}
