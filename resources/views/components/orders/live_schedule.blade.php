@@ -28,9 +28,10 @@
             box.querySelectorAll('.main-progressbox .progress, .actual-layer').forEach(function (el) {
                 if (el.offsetWidth) { lefts.push(el.getBoundingClientRect().left - origin); }
             });
-            if (lefts.length) { box.scrollLeft = Math.max(0, Math.min.apply(null, lefts) - 300); }
+            if (lefts.length && box.scrollLeft < 5) { box.scrollLeft = Math.max(0, Math.min.apply(null, lefts) - 300); }
         }
-        window.addEventListener('load', function () { setTimeout(focusChart, 300); });
+        // The page sets up the chart after it has loaded: try again a few times, only while the user has not scrolled it.
+        window.addEventListener('load', function () { [300, 900, 2000].forEach(function (ms) { setTimeout(focusChart, ms); }); });
     })();
 </script>
 
