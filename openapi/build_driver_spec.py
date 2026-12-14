@@ -60,7 +60,8 @@ def refs(node, found):
 
 def reword(node):
     if isinstance(node, dict):
-        return {k: reword(v) for k, v in node.items()}
+        # A pump job of the Optimizer has no installation stage (the Cash app's pump flow has).
+        return {k: ([x for x in v if x != 'install'] if k == 'enum' and isinstance(v, list) else reword(v)) for k, v in node.items()}
     if isinstance(node, list):
         return [reword(v) for v in node]
     if isinstance(node, str):

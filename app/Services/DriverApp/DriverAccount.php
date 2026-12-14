@@ -60,6 +60,13 @@ class DriverAccount
         return $list;
     }
 
+    /** Whether a truck is mapped to the driver (a mixer driver, as against a pump operator). */
+    public function hasTruck(Driver $driver): bool
+    {
+        return DriverTransitMixer::where('driver_id', $driver->id)->where('status', ConstantHelper::ACTIVE)->exists()
+            || TransitMixer::where('driver_id', $driver->id)->exists();
+    }
+
     /** The pumps of an operator (the Pump model has no soft delete scope, so deleted ones are left out here). */
     private function pumps(Driver $driver)
     {

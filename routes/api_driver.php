@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DriverApi\AuthController;
 use App\Http\Controllers\DriverApi\ProfileController;
+use App\Http\Controllers\DriverApi\TripController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,4 +43,11 @@ Route::middleware(['auth:sanctum', 'driver.api'])->name('driver.')->group(functi
 
     Route::post('devices',        [ProfileController::class, 'registerDevice'])->name('devices.store');
     Route::post('devices/remove', [ProfileController::class, 'removeDevice'])->name('devices.remove');
+
+    // Works without a vehicle too: the assigned trips are shown, and nextStep says what to do.
+    Route::get('home', [TripController::class, 'home'])->name('home');
+    // The trip lists are read-only: they work without a vehicle too (the trips are found by the driver).
+    Route::get('trips',         [TripController::class, 'index'])->name('trips');
+    Route::get('trips/history', [TripController::class, 'history'])->name('trips.history');
+    Route::get('trips/{id}',    [TripController::class, 'show'])->whereNumber('id')->name('trips.show');
 });
