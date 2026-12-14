@@ -61,6 +61,9 @@ Route::get('api-docs/spec/{api}', function (string $api) {
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 })->whereIn('api', ['driver'])->name('api-docs.console-spec');
 
+// The Swagger console of the driver app API at an address that needs no "/index.html" (the web server of the hosting gives 403 for the folder itself).
+Route::get('api-docs/driver', fn () => response()->file(public_path('api/driver/swagger/index.html'), ['Content-Type' => 'text/html; charset=UTF-8']))->name('api-docs.driver');
+
 Route::get('/restart-queue', function () {
     Artisan::call('queue:restart');
     Artisan::call('optimize:clear');

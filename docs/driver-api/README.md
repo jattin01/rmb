@@ -5,7 +5,7 @@ For the app team. This is the **same driver app as the AntFast Cash Order app**,
 | | |
 |---|---|
 | Base URL (testing) | `https://rmb.testingenv.co.in/api/driver/v1` |
-| Live docs (Swagger) | `https://rmb.testingenv.co.in/api/driver/swagger/index.html` |
+| Live docs (Swagger) | `https://rmb.testingenv.co.in/api-docs/driver` |
 | Spec (OpenAPI 3) | `https://rmb.testingenv.co.in/api/driver/swagger/openapi.json` |
 | Auth | `Authorization: Bearer <accessToken>` on everything except `app/config` and `auth/*` (`auth/sign-out` needs it) |
 | Body | JSON (photos: `multipart/form-data`). Send `Accept: application/json` |

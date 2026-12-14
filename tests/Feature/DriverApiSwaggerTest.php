@@ -71,6 +71,14 @@ class DriverApiSwaggerTest extends TestCase
         $this->assertArrayHasKey('/auth/send-otp', $json['paths']);
     }
 
+    public function test_the_console_opens_at_a_short_address_without_index_html(): void
+    {
+        $response = $this->get('/api-docs/driver')->assertOk();
+
+        $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('RMB Optimizer Driver API', $response->getFile()->getContent());
+    }
+
     public function test_the_console_page_and_its_files_are_there(): void
     {
         foreach (['index.html', 'openapi.json', 'swagger-ui.css', 'swagger-ui-bundle.js', 'swagger-ui-standalone-preset.js'] as $file) {
