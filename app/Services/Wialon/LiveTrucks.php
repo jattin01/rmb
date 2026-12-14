@@ -37,18 +37,32 @@ class LiveTrucks
 
         $units = WialonUnit::forCompany($companyId)->whereNull('removed_at')->whereNotNull('vehicle_id')->whereIn('vehicle_type', ['mixer', 'pump'])->get();
         $trips = $this->trips($companyId, $now, $lead, $endOfDay);
+        // The driver app's phones: the position of a vehicle with no GPS unit, or with a silent one (GPS first, the phone when there is none).
+        $phone = PhonePositions::latest($companyId);
+        $phoneAge = fn ($p) => max(0, $now->diffInSeconds($p->recorded_at, false) * -1);
 
         $vehicles = [];
+        $phoneUsed = [];
         foreach ($units as $u) {
-            if ($u->last_lat === null || $u->last_lng === null || (float) $u->last_lat == 0.0) {
+            $key = $u->vehicle_type . ':' . $u->vehicle_id;
+            $hasUnitPosition = $u->last_lat !== null && $u->last_lng !== null && (float) $u->last_lat != 0.0;
+            $age = $u->last_position_at ? max(0, $now->diffInSeconds($u->last_position_at, false) * -1) : null;
+            $p = $phone->get($key);
+            // The unit is silent (or has no position) and the phone is newer: the phone.
+            $usePhone = $p && (! $hasUnitPosition || $age === null || $age > $silent * 60) && (! $hasUnitPosition || $age === null || $phoneAge($p) < $age);
+            if (! $hasUnitPosition && ! $usePhone) {
                 continue;
             }
-            $trip = $trips[$u->vehicle_type . ':' . $u->vehicle_id] ?? null;
-            $age = $u->last_position_at ? max(0, $now->diffInSeconds($u->last_position_at, false) * -1) : null;
+            $trip = $trips[$key] ?? null;
+            if ($usePhone) {
+                $phoneUsed[$key] = true;
+                $age = $phoneAge($p);
+            }
             $vehicles[] = [
-                'type' => $u->vehicle_type, 'name' => (string) $u->name, 'lat' => (float) $u->last_lat, 'lng' => (float) $u->last_lng,
-                'speedKmh' => $u->last_speed !== null ? (int) $u->last_speed : null,
-                'recordedAt' => $u->last_position_at?->format('Y-m-d H:i:s'), 'ageSeconds' => $age,
+                'type' => $u->vehicle_type, 'name' => (string) $u->name, 'lat' => $usePhone ? (float) $p->latitude : (float) $u->last_lat, 'lng' => $usePhone ? (float) $p->longitude : (float) $u->last_lng,
+                'source' => $usePhone ? 'phone' : 'wialon',
+                'speedKmh' => $usePhone ? ($p->speed_kmh !== null ? (int) round($p->speed_kmh) : null) : ($u->last_speed !== null ? (int) $u->last_speed : null),
+                'recordedAt' => $usePhone ? $p->recorded_at->format('Y-m-d H:i:s') : $u->last_position_at?->format('Y-m-d H:i:s'), 'ageSeconds' => $age,
                 'live' => $age !== null && $age <= $silent * 60,
                 'status' => $trip['status'] ?? 'free',
                 'orderNo' => $trip['orderNo'] ?? null, 'orderId' => $trip['orderId'] ?? null, 'trip' => $trip['trip'] ?? null,
@@ -58,7 +72,7 @@ class LiveTrucks
         // Mixers and pumps that are not on the map: no Wialon unit linked, or linked but no position yet.
         $onMap = [];
         foreach ($units as $u) {
-            if ($u->last_lat !== null && $u->last_lng !== null && (float) $u->last_lat != 0.0) {
+            if (($u->last_lat !== null && $u->last_lng !== null && (float) $u->last_lat != 0.0) || isset($phoneUsed[$u->vehicle_type . ':' . $u->vehicle_id])) {
                 $onMap[$u->vehicle_type . ':' . $u->vehicle_id] = true;
             }
         }
@@ -69,6 +83,21 @@ class LiveTrucks
             foreach ($list as [$id, $name]) {
                 $linked = isset($linkedIds[$type . ':' . $id]);
                 if (isset($onMap[$type . ':' . $id]) || $name === '') {
+                    continue;
+                }
+                if ($p = $phone->get($type . ':' . $id)) {
+                    // No GPS unit, but the driver's phone has sent a position: on the map as "phone".
+                    $trip = $trips[$type . ':' . $id] ?? null;
+                    $age = $phoneAge($p);
+                    $vehicles[] = [
+                        'type' => $type, 'name' => $name, 'lat' => (float) $p->latitude, 'lng' => (float) $p->longitude, 'source' => 'phone',
+                        'speedKmh' => $p->speed_kmh !== null ? (int) round($p->speed_kmh) : null,
+                        'recordedAt' => $p->recorded_at->format('Y-m-d H:i:s'), 'ageSeconds' => $age,
+                        'live' => $age <= $silent * 60,
+                        'status' => $trip['status'] ?? 'free',
+                        'orderNo' => $trip['orderNo'] ?? null, 'orderId' => $trip['orderId'] ?? null, 'trip' => $trip['trip'] ?? null,
+                        'stage' => $trip['stage'] ?? null, 'plannedStart' => $trip['plannedStart'] ?? null,
+                    ];
                     continue;
                 }
                 $others[] = ['type' => $type, 'name' => $name, 'linked' => $linked, 'status' => ($trips[$type . ':' . $id]['status'] ?? 'free')];

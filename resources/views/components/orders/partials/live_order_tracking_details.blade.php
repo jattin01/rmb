@@ -575,7 +575,7 @@
                 + '<td><strong>' + otEscape(t.truck) + '</strong>' + (t.driver ? '<div class="text-muted small">' + otEscape(t.driver) + '</div>' : '') + '</td>'
                 + '<td>' + t.trip + ' <span class="text-muted small">of ' + t.trips + '</span></td>'
                 + '<td>' + otEscape(t.stage || 'Not started') + (t.stageSource ? ' <span class="text-muted small">· ' + otEscape(({gps: 'GPS', admin: 'Dispatch', auto: 'Auto', driver: 'Driver'})[t.stageSource] || t.stageSource) + '</span>' : '') + '</td>'
-                + '<td><span style="color:' + state[1] + '; font-weight: 600;">' + state[0] + '</span></td>'
+                + '<td><span style="color:' + state[1] + '; font-weight: 600;">' + state[0] + '</span>' + (t.source === 'phone' ? ' <span class="text-muted small">· phone</span>' : '') + '</td>'
                 + '<td>' + (t.speedKmh !== null ? t.speedKmh + ' km/h' : '-') + '</td>'
                 + '<td>' + (t.recordedAt ? (t.ageSeconds > 86400 ? t.recordedAt.slice(0, 10) : t.recordedAt.slice(11, 19)) + '<div class="text-muted small">' + otAgo(t.ageSeconds) + '</div>' : '-') + '</td>'
                 + '</tr>';
@@ -597,7 +597,7 @@
         trucks.forEach(function (t) {
             if (t.lat === null || t.lng === null) { return; }
             var position = new google.maps.LatLng(t.lat, t.lng);
-            var title = t.truck + (t.speedKmh !== null ? ' · ' + t.speedKmh + ' km/h' : '') + ' · ' + (t.state === 'live' ? 'GPS live' : 'last seen ' + otAgo(t.ageSeconds));
+            var title = t.truck + (t.speedKmh !== null ? ' · ' + t.speedKmh + ' km/h' : '') + ' · ' + (t.state === 'live' ? (t.source === 'phone' ? 'driver phone live' : 'GPS live') : 'last seen ' + otAgo(t.ageSeconds));
             seen[t.tripId] = true;
             if (dbMarkers[t.tripId]) {
                 dbMarkers[t.tripId].position = position;

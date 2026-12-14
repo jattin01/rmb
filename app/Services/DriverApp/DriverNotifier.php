@@ -18,11 +18,13 @@ use Illuminate\Database\Eloquent\Model;
  *   trip_changed    its time, truck or driver changed
  *   trip_cancelled  it is no longer on the schedule
  *
- * It only reads the schedule and writes notifications (driver:notify, every minute): the scheduling engine and the places that
+ * It only reads the schedule and writes notifications, and pushes them to the phones (driver:notify, every minute): the scheduling engine and the places that
  * give trips to drivers are not touched. A trip is told again only when what the driver needs to know about it changes.
  */
 class DriverNotifier
 {
+    public function __construct(private DriverPush $push) {}
+
     /** How far back a notification about a removed trip is looked for. */
     private const CANCEL_DAYS = 3;
 
@@ -142,5 +144,7 @@ class DriverNotifier
             'driver_id' => $driverId, 'category' => $category, 'title' => $title, 'body' => mb_substr($body, 0, 1000),
             'trip_type' => $type, 'trip_id' => $tripId, 'data' => $data,
         ]);
+        // The phone is told too (nothing happens while no Firebase key is set).
+        $this->push->send($driverId, $title, $body, ['category' => $category, 'tripType' => $type, 'tripId' => $tripId]);
     }
 }

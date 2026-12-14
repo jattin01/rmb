@@ -39,6 +39,8 @@ class OrderTracking
         $trips = LiveOrderSchedule::with('driver_details')->where('order_id', $order->id)->where('status', ConstantHelper::ACTIVE)->orderBy('trip')->get();
         $mixers = VehicleSync::uniqueByNameKey(TransitMixer::withoutGlobalScopes()->where('group_company_id', $companyId)->whereNull('deleted_at')->get(), 'truck_name');
         $units = WialonUnit::forCompany($companyId)->whereNull('removed_at')->where('vehicle_type', 'mixer')->whereNotNull('vehicle_id')->get()->keyBy('vehicle_id');
+        // The driver app's phones: the position of a truck with no GPS unit, or with a silent one (GPS first, the phone when there is none).
+        $phone = PhonePositions::latest($companyId);
 
         $rows = [];
         // One row per truck: the trip it is on now, else its next one, else the last one.
@@ -49,16 +51,25 @@ class OrderTracking
                 : $mixers->get(VehicleSync::nameKey((string) $trip->transit_mixer));
             $unit = $vehicle ? $units->get($vehicle->id) : null;
             $window = $this->window($trip, $now);
+            $p = $vehicle ? $phone->get('mixer:' . $vehicle->id) : null;
+            $unitAge = $unit && $unit->last_position_at ? max(0, $now->diffInSeconds($unit->last_position_at, false) * -1) : null;
+            $pAge = $p ? max(0, $now->diffInSeconds($p->recorded_at, false) * -1) : null;
+            $usePhone = $p && ($unitAge === null || ($unitAge > $silent * 60 && $pAge < $unitAge));
 
             $row = [
                 'tripId' => (int) $trip->id, 'trip' => (int) $trip->trip, 'trips' => $truckTrips->count(),
                 'truck' => (string) $trip->transit_mixer, 'driver' => $trip->driver_details?->name,
                 'stage' => FirestoreLocationSink::activity($trip), 'stageSource' => $this->stageSource($trip),
-                'state' => 'no_truck', 'lat' => null, 'lng' => null, 'speedKmh' => null, 'recordedAt' => null, 'ageSeconds' => null,
+                'state' => 'no_truck', 'lat' => null, 'lng' => null, 'speedKmh' => null, 'recordedAt' => null, 'ageSeconds' => null, 'source' => null,
                 'plannedStart' => $trip->planned_loading_start ? Carbon::parse($trip->planned_loading_start)->format('Y-m-d H:i') : null,
             ];
             if ($window !== 'now') {
                 $row['state'] = $window;   // scheduled | done | past: no position for this order
+            } elseif ($usePhone) {
+                $row = array_merge($row, [
+                    'state' => $pAge <= $silent * 60 ? 'live' : 'not_live', 'lat' => (float) $p->latitude, 'lng' => (float) $p->longitude, 'source' => 'phone',
+                    'speedKmh' => $p->speed_kmh !== null ? (int) round($p->speed_kmh) : null, 'recordedAt' => $p->recorded_at->format('Y-m-d H:i:s'), 'ageSeconds' => (int) $pAge,
+                ]);
             } elseif ($vehicle && ! $unit) {
                 $row['state'] = 'no_unit';
             } elseif ($vehicle && $unit && ! $unit->last_position_at) {
@@ -68,7 +79,7 @@ class OrderTracking
                 $row = array_merge($row, [
                     'state' => $age <= $silent * 60 ? 'live' : 'not_live', 'lat' => (float) $unit->last_lat, 'lng' => (float) $unit->last_lng,
                     'speedKmh' => $unit->last_speed !== null ? (int) $unit->last_speed : null, 'recordedAt' => $unit->last_position_at->format('Y-m-d H:i:s'),
-                    'ageSeconds' => (int) $age,
+                    'ageSeconds' => (int) $age, 'source' => 'wialon',
                 ]);
             }
             $rows[] = $row;

@@ -151,7 +151,7 @@
             function popup(v) {
                 return '<strong>' + esc(v.name) + '</strong> <span style="color:#777;">(' + (v.type === 'pump' ? 'pump' : 'mixer') + ')</span><br>' + esc(statusText(v))
                     + (v.orderNo ? '<br>Order ' + esc(v.orderNo) + ' · trip ' + esc(v.trip) + (v.stage ? ' · ' + esc(v.stage) : '') : '')
-                    + '<br>' + (v.speedKmh !== null ? v.speedKmh + ' km/h · ' : '') + esc(ago(v.ageSeconds));
+                    + '<br>' + (v.speedKmh !== null ? v.speedKmh + ' km/h · ' : '') + esc(ago(v.ageSeconds)) + (v.source === 'phone' ? ' · <em>driver phone</em>' : '');
             }
 
             function counts() {
@@ -206,7 +206,7 @@
                 if (page > pages) { page = pages; }
                 var rows = all.slice((page - 1) * PAGE, page * PAGE);
                 document.getElementById('ltRows').innerHTML = rows.length ? rows.map(function (v) {
-                    var name = '<td><strong>' + esc(v.name) + '</strong> <span class="text-muted small">· ' + (v.type === 'pump' ? 'pump' : 'mixer') + '</span></td>';
+                    var name = '<td><strong>' + esc(v.name) + '</strong> <span class="text-muted small">· ' + (v.type === 'pump' ? 'pump' : 'mixer') + (v.source === 'phone' ? ' · phone' : '') + '</span></td>';
                     if (!v.onMap) {
                         return '<tr>' + name + '<td>' + gpsBadge(v) + '</td><td>' + (v.status === 'free' ? '<span class="text-muted">-</span>' : '<span class="lt-status" style="color:' + COLORS[v.status] + ';">' + esc(LABELS[v.status] || '') + '</span>') + '</td><td colspan="4" class="text-muted">' + (v.linked ? 'No GPS position yet' : 'No GPS unit linked (Settings > GPS)') + '</td></tr>';
                     }

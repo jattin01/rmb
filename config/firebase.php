@@ -224,5 +224,11 @@ return [
                 'guzzle_middlewares' => [],
             ],
         ],
+
+        // The driver app (RMB Optimizer Firebase project): the push notifications of App\Services\DriverApp\DriverPush.
+        // Its own project and key: the Firestore live map above stays in the project of the "app" credentials.
+        'driver' => [
+            'credentials' => env('FIREBASE_DRIVER_CREDENTIALS'),
+        ],
     ],
 ];
