@@ -23,6 +23,8 @@ class OtpRequest extends Model
 
     protected $hidden = ['deleted_at'];
 
+    protected $casts = ['expired_at' => 'datetime', 'locked_at' => 'datetime'];
+
     public static function boot()
     {
         parent::boot();

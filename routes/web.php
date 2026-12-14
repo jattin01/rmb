@@ -41,6 +41,26 @@ use Illuminate\Support\Facades\Artisan;
 | be assigned to the "web" middleware group. Make something great!
 |
 */
+// The spec of the driver app API for its Swagger console (public/api/driver/swagger/) with THIS server first:
+// APP_URL (.env) + the API's base path, then the servers listed in the spec -- so a testing or new server shows its own
+// address. Same content as the static openapi.json next to the console.
+Route::get('api-docs/spec/{api}', function (string $api) {
+    [$file, $base] = [
+        'driver' => ['api/driver/swagger/openapi.json', '/api/driver/v1'],
+    ][$api];
+    abort_unless(is_file(public_path($file)), 404, 'API specification has not been deployed.');
+
+    $spec = json_decode((string) file_get_contents(public_path($file)), true);
+    $here = rtrim((string) config('app.url'), '/') . $base;
+    $spec['servers'] = array_values(array_merge(
+        [['url' => $here, 'description' => 'This server (APP_URL)']],
+        array_filter($spec['servers'] ?? [], fn ($s) => rtrim($s['url'] ?? '', '/') !== $here)
+    ));
+
+    return response()->json($spec, 200, ['Access-Control-Allow-Origin' => '*', 'Cache-Control' => 'no-store'],
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+})->whereIn('api', ['driver'])->name('api-docs.console-spec');
+
 Route::get('/restart-queue', function () {
     Artisan::call('queue:restart');
     Artisan::call('optimize:clear');
