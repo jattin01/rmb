@@ -1,0 +1,5 @@
+{
+  "code": "STAGE_MISMATCH",
+  "message": "This trip is at \"Loading at plant\". Refresh the trip.",
+  "currentStage": "loading"
+}

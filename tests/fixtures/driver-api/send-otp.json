@@ -1,0 +1,7 @@
+{
+  "verificationId": "<verification-id>",
+  "maskedPhone": "•••••4567",
+  "expiresInSeconds": 600,
+  "resendAfterSeconds": 30,
+  "otpLength": 6
+}

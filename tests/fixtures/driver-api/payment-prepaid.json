@@ -1,0 +1,9 @@
+{
+  "payment": {
+    "method": "prepaid",
+    "status": "not_required",
+    "currency": "AED",
+    "label": "Paid online — nothing to collect",
+    "allowedNow": false
+  }
+}

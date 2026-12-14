@@ -1,0 +1,5 @@
+{
+  "code": "VEHICLE_NOT_SELECTED",
+  "message": "Select your truck or pump to continue.",
+  "nextStep": "select_vehicle"
+}

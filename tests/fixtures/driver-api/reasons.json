@@ -1,0 +1,39 @@
+{
+  "rejectionReasons": [
+    {
+      "id": 1,
+      "reason": "Slump too high",
+      "description": null
+    }
+  ],
+  "issueReasons": [],
+  "issueTypes": [
+    {
+      "key": "breakdown",
+      "label": "Truck / pump breakdown"
+    },
+    {
+      "key": "delay",
+      "label": "Running late"
+    },
+    {
+      "key": "site_not_ready",
+      "label": "Site not ready"
+    },
+    {
+      "key": "accident",
+      "label": "Accident"
+    },
+    {
+      "key": "other",
+      "label": "Other"
+    }
+  ],
+  "declineReasons": [
+    "Truck not available",
+    "Truck breakdown",
+    "Off duty / shift ended",
+    "Not feeling well",
+    "Other"
+  ]
+}

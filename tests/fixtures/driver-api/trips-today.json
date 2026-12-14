@@ -1,0 +1,55 @@
+{
+  "filter": "today",
+  "counts": {
+    "today": 2,
+    "upcoming": 1,
+    "active": 0,
+    "completed": 1
+  },
+  "trips": [
+    {
+      "id": 1,
+      "type": "truck",
+      "tripNo": 1,
+      "orderNo": "ORD-100",
+      "scheduleDate": "2026-09-28",
+      "status": "not_started",
+      "response": null,
+      "currentStage": {
+        "key": "not_started",
+        "label": "Not started"
+      },
+      "quantityM3": 10,
+      "mixCode": "C40",
+      "customerName": "Acme",
+      "siteName": "Tower A",
+      "pickupName": "BP-1",
+      "plannedStart": "2026-09-28T08:01:26",
+      "plannedArrivalAtSite": "2026-09-28T08:46:26",
+      "plannedPourStart": "2026-09-28T08:51:26",
+      "cashToCollect": null
+    },
+    {
+      "id": 2,
+      "type": "truck",
+      "tripNo": 2,
+      "orderNo": "ORD-100",
+      "scheduleDate": "2026-09-28",
+      "status": "not_started",
+      "response": null,
+      "currentStage": {
+        "key": "not_started",
+        "label": "Not started"
+      },
+      "quantityM3": 8,
+      "mixCode": "C40",
+      "customerName": "Acme",
+      "siteName": "Tower A",
+      "pickupName": "BP-1",
+      "plannedStart": "2026-09-28T09:01:26",
+      "plannedArrivalAtSite": "2026-09-28T09:46:26",
+      "plannedPourStart": "2026-09-28T09:51:26",
+      "cashToCollect": null
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "driver": {
+    "id": 1,
+    "code": "D1",
+    "employeeCode": null,
+    "name": "Ali Driver",
+    "phone": "501234567",
+    "email": "ali@example.com",
+    "role": "driver",
+    "licenseNo": null,
+    "licenseExpiry": null,
+    "company": "Vendor One",
+    "photoUrl": null,
+    "activeVehicle": {
+      "type": "truck",
+      "id": 1,
+      "name": "TM-01",
+      "isSelected": true,
+      "inUseBy": null,
+      "registrationNo": "DXB 1234",
+      "capacity": 10,
+      "imageUrl": null
+    }
+  },
+  "activeTrip": {
+    "id": 1,
+    "type": "truck",
+    "tripNo": 1,
+    "orderNo": "ORD-100",
+    "scheduleDate": "2026-09-28",
+    "status": "in_progress",
+    "response": "accepted",
+    "currentStage": {
+      "key": "cleaning",
+      "label": "Cleaning on site"
+    },
+    "quantityM3": 10,
+    "mixCode": "C40",
+    "customerName": "Acme",
+    "siteName": "Tower A",
+    "pickupName": "BP-1",
+    "plannedStart": "2026-09-28T08:01:26",
+    "plannedArrivalAtSite": "2026-09-28T08:46:26",
+    "plannedPourStart": "2026-09-28T08:51:26",
+    "cashToCollect": null,
+    "vehicle": {
+      "type": "truck",
+      "id": 1,
+      "name": "TM-01",
+      "registrationNo": "DXB 1234",
+      "capacity": 10
+    },
+    "pickup": {
+      "plantId": 1,
+      "name": "BP-1",
+      "location": "Al Quoz Plant",
+      "address": "Al Quoz Ind. 3",
+      "phone": null,
+      "latitude": 25.13,
+      "longitude": 55.23
+    },
+    "site": {
+      "name": "Tower A",
+      "address": "Business Bay",
+      "latitude": 25.18,
+      "longitude": 55.27,
+      "contactName": "Site Eng",
+      "contactPhone": "0509999999"
+    },
+    "customer": {
+      "name": "Acme",
+      "project": "Tower"
+    },
+    "concrete": {
+      "mixCode": "C40",
+      "quantityThisTripM3": 10,
+      "orderQuantityM3": 18,
+      "deliveredSoFarM3": 0,
+      "temperature": "Not Required",
+      "structuralReference": "",
+      "pump": null
+    },
+    "instructions": null,
+    "stages": [
+      {
+        "key": "loading",
+        "label": "Loading at plant",
+        "actionLabel": "Loading done",
+        "state": "done",
+        "plannedStart": "2026-09-28T08:01:26",
+        "plannedEnd": "2026-09-28T08:11:26",
+        "plannedMinutes": 10,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": "2026-09-28T11:01:26"
+      },
+      {
+        "key": "qc",
+        "label": "Quality check at plant",
+        "actionLabel": "QC done · leave plant",
+        "state": "done",
+        "plannedStart": "2026-09-28T08:11:26",
+        "plannedEnd": "2026-09-28T08:16:26",
+        "plannedMinutes": 5,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": "2026-09-28T11:01:26"
+      },
+      {
+        "key": "travel",
+        "label": "On the way to site",
+        "actionLabel": "Arrived at site",
+        "state": "done",
+        "plannedStart": "2026-09-28T08:16:26",
+        "plannedEnd": "2026-09-28T08:46:26",
+        "plannedMinutes": 30,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": "2026-09-28T11:01:26"
+      },
+      {
+        "key": "insp",
+        "label": "Site inspection",
+        "actionLabel": "Start pouring",
+        "state": "done",
+        "plannedStart": "2026-09-28T08:46:26",
+        "plannedEnd": "2026-09-28T08:51:26",
+        "plannedMinutes": 5,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": "2026-09-28T11:01:26"
+      },
+      {
+        "key": "pouring",
+        "label": "Pouring",
+        "actionLabel": "Pouring done",
+        "state": "done",
+        "plannedStart": "2026-09-28T08:51:26",
+        "plannedEnd": "2026-09-28T09:11:26",
+        "plannedMinutes": 20,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": "2026-09-28T11:01:26"
+      },
+      {
+        "key": "cleaning",
+        "label": "Cleaning on site",
+        "actionLabel": "Leave site",
+        "state": "current",
+        "plannedStart": "2026-09-28T09:11:26",
+        "plannedEnd": "2026-09-28T09:16:26",
+        "plannedMinutes": 5,
+        "actualStart": "2026-09-28T11:01:26",
+        "actualEnd": null
+      },
+      {
+        "key": "return",
+        "label": "Returning to plant",
+        "actionLabel": "Back at plant",
+        "state": "pending",
+        "plannedStart": "2026-09-28T09:16:26",
+        "plannedEnd": "2026-09-28T09:46:26",
+        "plannedMinutes": 30,
+        "actualStart": null,
+        "actualEnd": null
+      }
+    ],
+    "nextAction": {
+      "kind": "submit_pod",
+      "label": "Get signature",
+      "stage": "cleaning"
+    },
+    "payment": {
+      "method": "prepaid",
+      "status": "not_required",
+      "currency": "AED",
+      "label": "Paid online — nothing to collect",
+      "allowedNow": false
+    },
+    "decline": null,
+    "pod": {
+      "required": true,
+      "allowedNow": true,
+      "submitted": false,
+      "deliveryNoteNo": null,
+      "receiverName": null,
+      "deliveredQtyM3": null,
+      "signedAt": null
+    },
+    "isOnMyVehicle": true,
+    "showMap": false
+  },
+  "nextTrip": {
+    "id": 2,
+    "type": "truck",
+    "tripNo": 2,
+    "orderNo": "ORD-100",
+    "scheduleDate": "2026-09-28",
+    "status": "not_started",
+    "response": null,
+    "currentStage": {
+      "key": "not_started",
+      "label": "Not started"
+    },
+    "quantityM3": 8,
+    "mixCode": "C40",
+    "customerName": "Acme",
+    "siteName": "Tower A",
+    "pickupName": "BP-1",
+    "plannedStart": "2026-09-28T09:01:26",
+    "plannedArrivalAtSite": "2026-09-28T09:46:26",
+    "plannedPourStart": "2026-09-28T09:51:26",
+    "cashToCollect": null
+  },
+  "today": {
+    "date": "2026-09-28",
+    "totalTrips": 2,
+    "completed": 0,
+    "remaining": 2,
+    "deliveredM3": 0,
+    "awaitingReply": 1
+  },
+  "unreadNotifications": 0,
+  "openIssues": 0,
+  "tracking": {
+    "active": true,
+    "intervalSeconds": 20
+  }
+}

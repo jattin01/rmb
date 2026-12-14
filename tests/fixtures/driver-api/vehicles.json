@@ -1,0 +1,29 @@
+{
+    "vehicles": [
+        {
+            "type": "truck",
+            "id": 738,
+            "name": "TM-01",
+            "isSelected": false,
+            "inUseBy": null,
+            "registrationNo": "DXB 1234",
+            "capacity": 10,
+            "imageUrl": null,
+            "source": "assigned",
+            "hasNextTrip": false
+        },
+        {
+            "type": "truck",
+            "id": 739,
+            "name": "TM-02",
+            "isSelected": false,
+            "inUseBy": null,
+            "registrationNo": "DXB 5678",
+            "capacity": 10,
+            "imageUrl": null,
+            "source": "assigned",
+            "hasNextTrip": false
+        }
+    ],
+    "selected": null
+}

@@ -1,0 +1,25 @@
+{
+  "driver": {
+    "id": 1,
+    "code": "D1",
+    "employeeCode": null,
+    "name": "Ali Driver",
+    "phone": "501234567",
+    "email": "ali@example.com",
+    "role": "driver",
+    "licenseNo": null,
+    "licenseExpiry": null,
+    "company": "Vendor One",
+    "photoUrl": null,
+    "activeVehicle": {
+      "type": "truck",
+      "id": 1,
+      "name": "TM-01",
+      "isSelected": true,
+      "inUseBy": null,
+      "registrationNo": "DXB 1234",
+      "capacity": 10,
+      "imageUrl": null
+    }
+  }
+}

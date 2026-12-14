@@ -1,0 +1,213 @@
+{
+    "trip": {
+        "id": 275,
+        "type": "truck",
+        "tripNo": 1,
+        "orderNo": "ORD-25-0001",
+        "scheduleDate": "2026-10-02",
+        "status": "completed",
+        "response": "accepted",
+        "currentStage": {
+            "key": "completed",
+            "label": "Completed"
+        },
+        "quantityM3": 10,
+        "mixCode": "Wet Mix",
+        "customerName": "Acme",
+        "siteName": "Tower A",
+        "pickupName": "V1-BP1",
+        "plannedStart": "2026-10-02T06:27:00",
+        "plannedArrivalAtSite": "2026-10-02T06:55:00",
+        "plannedPourStart": "2026-10-02T07:00:00",
+        "cashToCollect": null,
+        "vehicle": {
+            "type": "truck",
+            "id": 730,
+            "name": "TM-01",
+            "registrationNo": "DXB 1",
+            "capacity": 10
+        },
+        "pickup": {
+            "plantId": 437,
+            "name": "V1-BP1",
+            "location": "Al Quoz",
+            "address": null,
+            "phone": null,
+            "latitude": 25.13,
+            "longitude": 55.23
+        },
+        "site": {
+            "name": "Tower A",
+            "address": "Business Bay",
+            "latitude": 25.18,
+            "longitude": 55.27,
+            "contactName": "Site Eng",
+            "contactPhone": "0509999999"
+        },
+        "customer": {
+            "name": "Acme",
+            "project": "Tower"
+        },
+        "concrete": {
+            "mixCode": "Wet Mix",
+            "quantityThisTripM3": 10,
+            "orderQuantityM3": 30,
+            "deliveredSoFarM3": 10,
+            "temperature": "Not Required",
+            "structuralReference": "Slab",
+            "pump": "BP-38"
+        },
+        "instructions": null,
+        "stages": [
+            {
+                "key": "loading",
+                "label": "Loading at plant",
+                "actionLabel": "Loading done",
+                "state": "done",
+                "plannedStart": "2026-10-02T06:27:00",
+                "plannedEnd": "2026-10-02T06:37:00",
+                "plannedMinutes": 10,
+                "actualStart": "2026-10-01T11:12:49",
+                "actualEnd": "2026-10-01T11:12:49",
+                "confirmedBy": "plant"
+            },
+            {
+                "key": "qc",
+                "label": "Quality check at plant",
+                "actionLabel": "QC done · leave plant",
+                "state": "done",
+                "plannedStart": "2026-10-02T06:37:00",
+                "plannedEnd": "2026-10-02T06:42:00",
+                "plannedMinutes": 5,
+                "actualStart": "2026-10-01T11:12:49",
+                "actualEnd": "2026-10-01T11:12:50",
+                "confirmedBy": "plant"
+            },
+            {
+                "key": "travel",
+                "label": "On the way to site",
+                "actionLabel": "Arrived at site",
+                "state": "done",
+                "plannedStart": "2026-10-02T06:42:00",
+                "plannedEnd": "2026-10-02T06:55:00",
+                "plannedMinutes": 13,
+                "actualStart": "2026-10-01T11:12:50",
+                "actualEnd": "2026-10-01T11:14:10",
+                "confirmedBy": "gps"
+            },
+            {
+                "key": "insp",
+                "label": "Site inspection",
+                "actionLabel": "Start pouring",
+                "state": "done",
+                "plannedStart": "2026-10-02T06:55:00",
+                "plannedEnd": "2026-10-02T07:00:00",
+                "plannedMinutes": 5,
+                "actualStart": "2026-10-01T11:14:10",
+                "actualEnd": "2026-10-01T11:14:10",
+                "confirmedBy": "driver"
+            },
+            {
+                "key": "pouring",
+                "label": "Pouring",
+                "actionLabel": "Pouring done",
+                "state": "done",
+                "plannedStart": "2026-10-02T07:00:00",
+                "plannedEnd": "2026-10-02T07:20:00",
+                "plannedMinutes": 20,
+                "actualStart": "2026-10-01T11:14:10",
+                "actualEnd": "2026-10-01T11:14:10",
+                "confirmedBy": "driver"
+            },
+            {
+                "key": "cleaning",
+                "label": "Cleaning on site",
+                "actionLabel": "Leave site",
+                "state": "done",
+                "plannedStart": "2026-10-02T07:20:00",
+                "plannedEnd": "2026-10-02T07:25:00",
+                "plannedMinutes": 5,
+                "actualStart": "2026-10-01T11:14:10",
+                "actualEnd": "2026-10-01T11:14:50",
+                "confirmedBy": "gps"
+            },
+            {
+                "key": "return",
+                "label": "Returning to plant",
+                "actionLabel": "Back at plant",
+                "state": "done",
+                "plannedStart": "2026-10-02T07:25:00",
+                "plannedEnd": "2026-10-02T07:38:00",
+                "plannedMinutes": 13,
+                "actualStart": "2026-10-01T11:14:50",
+                "actualEnd": "2026-10-01T11:15:30",
+                "confirmedBy": "gps"
+            }
+        ],
+        "nextAction": {
+            "kind": "none",
+            "label": "Trip completed"
+        },
+        "plant": {
+            "loaded": {
+                "batchTicketNo": "BT-102",
+                "quantityM3": 10,
+                "at": "2026-10-01T11:12:50",
+                "notes": "Reloaded after failed QC."
+            },
+            "qc": {
+                "result": "passed",
+                "slumpMm": 110,
+                "temperatureC": 28,
+                "notes": null,
+                "at": "2026-10-01T11:12:50"
+            },
+            "failedQc": [
+                {
+                    "notes": "Slump too low",
+                    "slumpMm": 40,
+                    "at": "2026-10-01T11:12:49"
+                }
+            ]
+        },
+        "payment": {
+            "method": "cash_on_delivery",
+            "status": "collected",
+            "currency": "AED",
+            "amountDue": 9450,
+            "amountCollected": 9450,
+            "balance": 0,
+            "label": "Paid",
+            "allowedNow": false,
+            "blocksPouring": false,
+            "collections": [
+                {
+                    "id": 45,
+                    "receiptNo": "RC-261001-231-1",
+                    "outcome": "collected",
+                    "method": "cash",
+                    "reference": null,
+                    "amountCollected": 9450,
+                    "reason": null,
+                    "tripId": 275,
+                    "collectedAt": "2026-10-01T11:12:50",
+                    "handoverStatus": "with_driver",
+                    "photoUrls": []
+                }
+            ]
+        },
+        "decline": null,
+        "handedOver": null,
+        "pod": {
+            "required": true,
+            "allowedNow": false,
+            "submitted": true,
+            "deliveryNoteNo": "DN-261001-000275",
+            "receiverName": "Site Eng",
+            "deliveredQtyM3": 10,
+            "signedAt": "2026-10-01T11:12:50"
+        },
+        "isOnMyVehicle": true,
+        "showMap": false
+    }
+}

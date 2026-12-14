@@ -1,0 +1,16 @@
+{
+  "issues": [
+    {
+      "id": 1,
+      "type": "delay",
+      "tripType": "truck",
+      "tripId": 2,
+      "remarks": "Traffic on SZR",
+      "delayMinutes": 15,
+      "photoUrls": [],
+      "status": "open",
+      "createdAt": "2026-09-28T07:01:27+00:00",
+      "resolvedAt": null
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+    "driver": {
+        "id": 446,
+        "code": "D1",
+        "employeeCode": null,
+        "name": "Ali Driver",
+        "phone": "501234567",
+        "email": "ali@example.com",
+        "role": "driver",
+        "licenseNo": null,
+        "licenseExpiry": null,
+        "company": "Vendor One",
+        "photoUrl": null,
+        "activeVehicle": {
+            "type": "truck",
+            "id": 738,
+            "name": "TM-01",
+            "isSelected": true,
+            "inUseBy": null,
+            "registrationNo": "DXB 1234",
+            "capacity": 10,
+            "imageUrl": null,
+            "source": "assigned",
+            "hasNextTrip": true
+        }
+    },
+    "vehicle": {
+        "type": "truck",
+        "id": 738,
+        "name": "TM-01",
+        "isSelected": true,
+        "inUseBy": null,
+        "registrationNo": "DXB 1234",
+        "capacity": 10,
+        "imageUrl": null,
+        "source": "assigned",
+        "hasNextTrip": true
+    },
+    "nextStep": "home",
+    "activeTrip": null,
+    "nextTrip": {
+        "id": 284,
+        "type": "truck",
+        "tripNo": 1,
+        "orderNo": "ORD-100",
+        "scheduleDate": "2026-10-01",
+        "status": "not_started",
+        "response": null,
+        "currentStage": {
+            "key": "not_started",
+            "label": "Not started"
+        },
+        "quantityM3": 10,
+        "mixCode": "C40",
+        "customerName": "Acme",
+        "siteName": "Tower A",
+        "pickupName": "BP-1",
+        "plannedStart": "2026-10-01T08:12:55",
+        "plannedArrivalAtSite": "2026-10-01T08:57:55",
+        "plannedPourStart": "2026-10-01T09:02:55",
+        "cashToCollect": null
+    },
+    "today": {
+        "date": "2026-10-01",
+        "totalTrips": 2,
+        "completed": 0,
+        "remaining": 2,
+        "deliveredM3": 0,
+        "awaitingReply": 2
+    },
+    "unreadNotifications": 0,
+    "openIssues": 0,
+    "tracking": {
+        "active": false,
+        "intervalSeconds": 20
+    }
+}

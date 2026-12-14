@@ -1,0 +1,7 @@
+{
+  "code": "DRIVER_NOT_FOUND",
+  "message": "This number is not registered as a driver. Contact RMB admin.",
+  "fields": {
+    "phone": "Not a registered driver."
+  }
+}

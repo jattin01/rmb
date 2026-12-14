@@ -1,0 +1,6 @@
+{
+  "code": "VEHICLE_MISMATCH",
+  "message": "This trip is on TM-01. Switch to it before continuing.",
+  "vehicleType": "truck",
+  "vehicleId": 1
+}

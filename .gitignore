@@ -4,3 +4,8 @@ antfast-*-firebase-adminsdk-*.json
 .env
 /vendor/
 .phpunit.result.cache
+
+# The driver app API: its Swagger spec, the list of its paths and the sample answers its tests compare with (no secrets in them).
+!public/api/driver/swagger/openapi.json
+!openapi/driver-paths.json
+!tests/fixtures/driver-api/*.json

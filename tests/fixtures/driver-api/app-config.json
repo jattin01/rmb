@@ -1,0 +1,100 @@
+{
+  "versions": {
+    "android": {
+      "min": "1.0.0",
+      "latest": "1.0.0",
+      "store_url": null
+    },
+    "ios": {
+      "min": "1.0.0",
+      "latest": "1.0.0",
+      "store_url": null
+    }
+  },
+  "update": {
+    "forceUpdate": false,
+    "updateAvailable": false,
+    "storeUrl": null
+  },
+  "locationIntervalSeconds": 20,
+  "locationBatchMax": 100,
+  "podRequired": true,
+  "supportPhone": null,
+  "stages": {
+    "truck": [
+      {
+        "key": "loading",
+        "label": "Loading at plant",
+        "actionLabel": "Loading done"
+      },
+      {
+        "key": "qc",
+        "label": "Quality check at plant",
+        "actionLabel": "QC done · leave plant"
+      },
+      {
+        "key": "travel",
+        "label": "On the way to site",
+        "actionLabel": "Arrived at site"
+      },
+      {
+        "key": "insp",
+        "label": "Site inspection",
+        "actionLabel": "Start pouring"
+      },
+      {
+        "key": "pouring",
+        "label": "Pouring",
+        "actionLabel": "Pouring done"
+      },
+      {
+        "key": "cleaning",
+        "label": "Cleaning on site",
+        "actionLabel": "Leave site"
+      },
+      {
+        "key": "return",
+        "label": "Returning to plant",
+        "actionLabel": "Back at plant"
+      }
+    ],
+    "pump": [
+      {
+        "key": "qc",
+        "label": "Getting ready",
+        "actionLabel": "Leave for site"
+      },
+      {
+        "key": "travel",
+        "label": "On the way to site",
+        "actionLabel": "Arrived at site"
+      },
+      {
+        "key": "insp",
+        "label": "Site inspection",
+        "actionLabel": "Inspection done · install pump"
+      },
+      {
+        "key": "install",
+        "label": "Installing pump",
+        "actionLabel": "Pump installed · start pumping"
+      },
+      {
+        "key": "pouring",
+        "label": "Pumping",
+        "actionLabel": "Pumping done"
+      },
+      {
+        "key": "cleaning",
+        "label": "Cleaning on site",
+        "actionLabel": "Leave site"
+      },
+      {
+        "key": "return",
+        "label": "Returning to yard",
+        "actionLabel": "Back at yard"
+      }
+    ]
+  },
+  "serverTime": "2026-09-28T07:01:26+00:00"
+}

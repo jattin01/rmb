@@ -1,0 +1,44 @@
+{
+  "filter": "completed",
+  "counts": {
+    "today": 2,
+    "upcoming": 1,
+    "active": 0,
+    "completed": 1
+  },
+  "totals": {
+    "trips": 1,
+    "deliveredM3": 10
+  },
+  "trips": [
+    {
+      "id": 1,
+      "type": "truck",
+      "tripNo": 1,
+      "orderNo": "ORD-100",
+      "scheduleDate": "2026-09-28",
+      "status": "completed",
+      "response": "accepted",
+      "currentStage": {
+        "key": "completed",
+        "label": "Completed"
+      },
+      "quantityM3": 10,
+      "mixCode": "C40",
+      "customerName": "Acme",
+      "siteName": "Tower A",
+      "pickupName": "BP-1",
+      "plannedStart": "2026-09-28T08:01:26",
+      "plannedArrivalAtSite": "2026-09-28T08:46:26",
+      "plannedPourStart": "2026-09-28T08:51:26",
+      "cashToCollect": null,
+      "completedAt": "2026-09-28T11:01:26"
+    }
+  ],
+  "page": {
+    "current": 1,
+    "last": 1,
+    "total": 1,
+    "perPage": 20
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "unread": 1,
+  "notifications": [
+    {
+      "id": 1,
+      "category": "trip_assigned",
+      "title": "New trip assigned",
+      "body": "Order ORD-100 · trip 2 · 8 m³",
+      "tripType": "truck",
+      "tripId": 2,
+      "data": null,
+      "isRead": false,
+      "createdAt": "2026-09-28T07:01:27+00:00"
+    }
+  ],
+  "page": {
+    "current": 1,
+    "last": 1,
+    "total": 1
+  }
+}
