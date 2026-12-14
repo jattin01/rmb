@@ -38,6 +38,11 @@ Artisan::command('wialon:sync {--company= : Only this company id}', function () 
     }
 })->purpose('Read the Wialon vehicle list and link units to mixers and pumps by name');
 
+Artisan::command('driver:notify', function () {
+    $written = app(\App\Services\DriverApp\DriverNotifier::class)->run();
+    $this->info($written . ' driver notification(s) written.');
+})->purpose('Tell the drivers and pump operators in the driver app about the trips given, changed or taken away');
+
 Artisan::command('forecast:notify', function () {
     $notifier = app(\App\Services\Stages\ForecastNotifier::class);
     $told = 0;
