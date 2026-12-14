@@ -73,6 +73,24 @@ class ForecastNotifier
         return $told;
     }
 
+    /** A driver declined a trip in the driver app: the Dispatch team is told, so the trip is given to another truck. Returns how many were told. */
+    public function declined(LiveOrder $order, string $tripName, string $driverName, string $reason, int $tripId, string $type): int
+    {
+        $told = 0;
+        $key = 'declined:' . $type . ':' . $tripId;
+        foreach ($this->people((array) config('wialon.forecast.dispatch_roles', config('wialon.forecast.approver_roles', [])), $order) as $user) {
+            LiveForecastNotification::create([
+                'group_company_id' => $order->group_company_id, 'order_id' => $order->id, 'user_id' => $user->id, 'type' => LiveForecastNotification::DECLINED, 'action_key' => $key,
+                'created_at' => ScheduleClock::now(), 'updated_at' => ScheduleClock::now(),
+                'title' => 'Order ' . $order->order_no . ': ' . $driverName . ' declined ' . strtolower($tripName),
+                'body' => 'Reason: ' . ($reason !== '' ? $reason : 'none given') . '. Give the trip to another truck.', 'url' => $this->url($order),
+            ]);
+            $told++;
+        }
+
+        return $told;
+    }
+
     /** The staff of the order's company with one of the roles. @param array<int, string> $roles @return Collection<int, User> */
     private function people(array $roles, LiveOrder $order): Collection
     {

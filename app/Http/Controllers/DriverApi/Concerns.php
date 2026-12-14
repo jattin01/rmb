@@ -70,7 +70,8 @@ trait Concerns
         }
 
         try {
-            $at = Carbon::parse($sent)->setTimezone(ScheduleClock::timezone());
+            // A time with no offset is the schedule timezone's wall time (as every time of the API); one with an offset is converted.
+            $at = Carbon::parse($sent, ScheduleClock::timezone())->setTimezone(ScheduleClock::timezone());
             $at = Carbon::parse($at->format('Y-m-d H:i:s'));
         } catch (\Throwable) {
             return $now;

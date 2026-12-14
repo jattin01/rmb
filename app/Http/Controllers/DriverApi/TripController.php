@@ -15,6 +15,10 @@ use Illuminate\Http\Request;
  *   GET  trips?filter=today|upcoming|active|completed|done|all&date=YYYY-MM-DD
  *   GET  trips/history?filter=&from=&to=&page=   (no filter = completed)
  *   GET  trips/{id}                    full detail incl. stages and next action
+ *   POST trips/{id}/accept
+ *   POST trips/{id}/decline            {reason}
+ *   POST trips/{id}/start              {at?, latitude?, longitude?}
+ *   POST trips/{id}/stage              {stage, at?, latitude?, longitude?}
  *
  * Which table a trip id refers to follows the selected vehicle: truck -> live_order_schedules, pump -> live_order_pump_schedules.
  */
@@ -196,6 +200,87 @@ class TripController extends Controller
         return $this->withTrip($request, $id, fn (Model $trip) => response()->json([
             'trip' => $this->trips->detail($trip, $this->driver($request)),
         ]));
+    }
+
+    public function accept(Request $request, int $id)
+    {
+        return $this->withTrip($request, $id, function (Model $trip) use ($request) {
+            $driver = $this->driver($request);
+            $this->trips->assertOnVehicle($driver, $trip);
+            $trip = $this->trips->respond($driver, $trip, true, null, $this->actionTime($request));
+
+            return response()->json(['trip' => $this->trips->detail($trip, $driver)]);
+        });
+    }
+
+    public function decline(Request $request, int $id)
+    {
+        return $this->withTrip($request, $id, function (Model $trip) use ($request) {
+            $data = $this->check($request, ['reason' => ['required', 'string', 'max:500']],
+                ['reason.required' => 'Tell dispatch why you cannot take this trip.']);
+            $driver = $this->driver($request);
+            $this->trips->assertOnVehicle($driver, $trip);
+            $trip = $this->trips->respond($driver, $trip, false, $data['reason'], $this->actionTime($request));
+
+            return response()->json([
+                'trip'     => $this->trips->detail($trip, $driver),
+                // The Optimizer does not hand the trip over by itself: Dispatch is told and gives it to another truck.
+                'handover' => ['kind' => 'unassigned', 'driverName' => null, 'truckName' => null,
+                    'message' => 'Dispatch has been told and will give this trip to another truck.'],
+            ]);
+        });
+    }
+
+    public function start(Request $request, int $id)
+    {
+        return $this->withTrip($request, $id, function (Model $trip) use ($request) {
+            $data = $this->check($request, $this->gpsRules());
+            $driver = $this->driver($request);
+            // A trip on another of the driver's vehicles and nothing running: switch to it instead of refusing.
+            $type = DriverTrips::typeOf($trip);
+            $column = $type === DriverTrips::PUMP ? 'pump_id' : 'transit_mixer_id';
+            if ((int) $trip->{$column} !== (int) $driver->active_vehicle_id || $driver->active_vehicle_type !== $type) {
+                try {
+                    $driver = $this->account->selectVehicle($driver, $type, (int) $trip->{$column});
+                } catch (\App\Services\DriverApp\DriverAppException) {
+                    // assertOnVehicle in start() explains what to do
+                }
+            }
+            $trip = $this->trips->start($driver, $trip, $this->actionTime($request), isset($data['latitude']) ? (float) $data['latitude'] : null, isset($data['longitude']) ? (float) $data['longitude'] : null);
+
+            return response()->json([
+                'trip'     => $this->trips->detail($trip, $driver),
+                'tracking' => ['active' => true, 'intervalSeconds' => config('driver_app.location_interval_seconds')],
+            ]);
+        });
+    }
+
+    public function stage(Request $request, int $id)
+    {
+        return $this->withTrip($request, $id, function (Model $trip) use ($request) {
+            $data = $this->check($request, ['stage' => ['required', 'string']] + $this->gpsRules());
+            $driver = $this->driver($request);
+
+            $result = $this->trips->finishStage($driver, $trip, $data['stage'], $this->actionTime($request),
+                isset($data['latitude']) ? (float) $data['latitude'] : null, isset($data['longitude']) ? (float) $data['longitude'] : null);
+            $trip = $result['trip'];
+            $completed = DriverTrips::currentStage($trip) === DriverTrips::COMPLETED;
+
+            return response()->json([
+                'alreadyDone' => $result['alreadyDone'],
+                'trip'        => $this->trips->detail($trip, $driver),
+                'tracking'    => ['active' => ! $completed, 'intervalSeconds' => config('driver_app.location_interval_seconds')],
+            ]);
+        });
+    }
+
+    private function gpsRules(): array
+    {
+        return [
+            'at'        => ['nullable', 'date'],
+            'latitude'  => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ];
     }
 
     /** The trip of the driver (by the selected vehicle's table), or TRIP_NOT_FOUND. */

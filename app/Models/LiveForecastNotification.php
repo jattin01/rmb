@@ -9,6 +9,7 @@ class LiveForecastNotification extends Model
 {
     public const LATE = 'late';
     public const DECISION = 'decision';
+    public const DECLINED = 'declined';
 
     protected $table = 'live_forecast_notifications';
 

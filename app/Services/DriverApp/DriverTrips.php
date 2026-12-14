@@ -10,6 +10,7 @@ use App\Models\Driver;
 use App\Models\LiveOrderPumpSchedule;
 use App\Models\LiveOrderSchedule;
 use App\Models\LiveTripStageEvent;
+use App\Services\Stages\ForecastNotifier;
 use App\Models\Pump;
 use App\Models\StructuralReference;
 use App\Models\TransitMixer;
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DriverTrips
 {
+    public function __construct(private TripStages $stages) {}
+
     public const TRUCK = 'truck';
     public const PUMP = 'pump';
 
@@ -323,6 +326,113 @@ class DriverTrips
             'waitingFor'          => null,
             'serverNow'           => $now->format('Y-m-d\TH:i:s'),
         ];
+    }
+
+
+    // ---------------------------------------------------------------- what the driver does
+
+    /** The trip must be on the vehicle the driver has selected. @throws DriverAppException */
+    public function assertOnVehicle(Driver $driver, Model $trip): void
+    {
+        if (! $this->isOnVehicle($driver, $trip)) {
+            throw new DriverAppException('VEHICLE_MISMATCH',
+                'This trip is for another ' . self::typeOf($trip) . '. Select it first (vehicles/select).', 409);
+        }
+    }
+
+    /**
+     * Accept or decline a trip that has not started. A decline tells Dispatch (the bell of the header); the Optimizer's
+     * schedule is not changed: Dispatch gives the trip to another truck.
+     *
+     * @throws DriverAppException
+     */
+    public function respond(Driver $driver, Model $trip, bool $accept, ?string $reason, Carbon $at): Model
+    {
+        if (self::currentStage($trip) !== self::NOT_STARTED) {
+            throw new DriverAppException('TRIP_ALREADY_STARTED', 'This trip has already started.', 409);
+        }
+        $trip->forceFill([
+            'driver_response'       => $accept ? 'accepted' : 'declined',
+            'driver_responded_at'   => $at,
+            'driver_decline_reason' => $accept ? null : mb_substr((string) $reason, 0, 500),
+        ])->save();
+
+        if (! $accept && ($order = $trip->order)) {
+            try {
+                app(ForecastNotifier::class)->declined($order, self::tripName($trip), trim((string) $driver->name), (string) $reason, (int) $trip->getKey(), self::typeOf($trip));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $trip->fresh();
+    }
+
+    /**
+     * Start the trip: a truck starts loading, a pump starts its preparation. Starting is also accepting. The Optimizer lets the
+     * driver start at any time (the dispatcher checks the times); a vehicle runs one trip at a time.
+     *
+     * @throws DriverAppException
+     */
+    public function start(Driver $driver, Model $trip, Carbon $at, ?float $lat = null, ?float $lng = null): Model
+    {
+        if ($trip->driver_response === 'declined' && self::currentStage($trip) === self::NOT_STARTED) {
+            throw new DriverAppException('TRIP_DECLINED', 'You declined this trip.', 409);
+        }
+        $this->assertOnVehicle($driver, $trip);
+        if ($running = $this->activeTrip($driver, (int) $trip->getKey())) {
+            throw new DriverAppException('ANOTHER_TRIP_ACTIVE',
+                'Finish ' . strtolower(self::tripName($running)) . ' of order ' . $running->order_no . ' first.', 409, ['activeTripId' => $running->getKey()]);
+        }
+
+        if (self::currentStage($trip) === self::NOT_STARTED) {
+            $this->stages->start($trip, $at, LiveTripStageEvent::DRIVER, null, $lat, $lng);
+            if ($trip->driver_response === null) {
+                $trip->forceFill(['driver_response' => 'accepted', 'driver_responded_at' => $at])->save();
+            }
+        }
+
+        return $trip->fresh();
+    }
+
+    /**
+     * The driver taps the button of the current stage. Only the current stage can be finished; the same stage again is
+     * answered with alreadyDone. The stage is saved on the trip like every other update (Dispatch, GPS): the Live Schedule and
+     * the forecast read it from there.
+     *
+     * @return array{trip: Model, alreadyDone: bool}
+     * @throws DriverAppException
+     */
+    public function finishStage(Driver $driver, Model $trip, string $stage, Carbon $at, ?float $lat = null, ?float $lng = null): array
+    {
+        $stages = self::stagesOf($trip);
+        if (! in_array($stage, $stages, true)) {
+            throw new DriverAppException('VALIDATION_ERROR', 'Unknown stage.', 422, ['stage' => 'Unknown stage. Allowed: ' . implode(', ', $stages) . '.']);
+        }
+        $this->assertOnVehicle($driver, $trip);
+
+        $current = self::currentStage($trip);
+        if ($trip->{'actual_' . $stage . '_end'} !== null) {
+            return ['trip' => $trip, 'alreadyDone' => true];
+        }
+        if ($current === self::NOT_STARTED) {
+            throw new DriverAppException($trip->driver_response === 'declined' ? 'TRIP_DECLINED' : 'TRIP_NOT_STARTED',
+                $trip->driver_response === 'declined' ? 'You declined this trip.' : 'Start the trip first.', 409);
+        }
+        if ($current !== $stage) {
+            $label = $this->stageTexts(self::typeOf($trip), $current, $trip, null)[0];
+            throw new DriverAppException('STAGE_MISMATCH', 'This trip is at "' . $label . '". Refresh the trip.', 409, ['currentStage' => $current]);
+        }
+
+        $this->stages->finish($trip, $stage, $at, LiveTripStageEvent::DRIVER, $lat, $lng);
+
+        return ['trip' => $trip->fresh(), 'alreadyDone' => false];
+    }
+
+    /** "Trip 2" for a truck trip, "Pump job 1" for a pump job (they are numbered separately). */
+    public static function tripName(Model $trip): string
+    {
+        return (self::typeOf($trip) === self::PUMP ? 'Pump job ' : 'Trip ') . (int) $trip->trip;
     }
 
     // ---------------------------------------------------------------- pieces

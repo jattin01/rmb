@@ -107,11 +107,11 @@ class TripStages
     }
 
     /** Starts the first stage of a trip that has not started (truck: loading, pump: qc). @return bool true when it was started by this call */
-    public function start(Model $trip, Carbon $at, string $source, ?string $note = null): bool
+    public function start(Model $trip, Carbon $at, string $source, ?string $note = null, ?float $lat = null, ?float $lng = null): bool
     {
         $first = self::stagesOf($trip)[0];
 
-        return DB::transaction(function () use ($trip, $at, $source, $note, $first) {
+        return DB::transaction(function () use ($trip, $at, $source, $note, $first, $lat, $lng) {
             $fresh = $trip::lockForUpdate()->find($trip->id);
             if (! $fresh || $fresh->{"actual_{$first}_start"}) {
                 if ($fresh) {
@@ -122,7 +122,7 @@ class TripStages
             }
             $start = $at->copy()->min(ScheduleClock::now());
             $fresh->{"actual_{$first}_start"} = $start;
-            $this->log($fresh, $first, 'start', $start, $source, true, $note, null, null);
+            $this->log($fresh, $first, 'start', $start, $source, true, $note, $lat, $lng);
             $fresh->save();
             $trip->setRawAttributes($fresh->getAttributes(), true);
 

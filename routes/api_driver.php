@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DriverApi\AuthController;
+use App\Http\Controllers\DriverApi\LocationController;
 use App\Http\Controllers\DriverApi\ProfileController;
 use App\Http\Controllers\DriverApi\TripController;
 use Illuminate\Support\Facades\Route;
@@ -50,4 +51,16 @@ Route::middleware(['auth:sanctum', 'driver.api'])->name('driver.')->group(functi
     Route::get('trips',         [TripController::class, 'index'])->name('trips');
     Route::get('trips/history', [TripController::class, 'history'])->name('trips.history');
     Route::get('trips/{id}',    [TripController::class, 'show'])->whereNumber('id')->name('trips.show');
+
+    // ------------------------------------------------- needs a vehicle
+    Route::middleware('driver.api:vehicle')->group(function () {
+        Route::prefix('trips/{id}')->whereNumber('id')->name('trips.')->group(function () {
+            Route::post('accept',  [TripController::class, 'accept'])->name('accept');
+            Route::post('decline', [TripController::class, 'decline'])->name('decline');
+            Route::post('start',   [TripController::class, 'start'])->name('start');
+            Route::post('stage',   [TripController::class, 'stage'])->name('stage');
+        });
+
+        Route::post('location', [LocationController::class, 'store'])->name('location');
+    });
 });
