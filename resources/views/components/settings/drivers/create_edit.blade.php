@@ -45,6 +45,7 @@
                                         <select class="form-control select-contentbox" id="user_role" name="user_role">
                                             <option value="driver" {{ @$driver->user_role == 'driver' ? 'selected' : '' }}>Driver</option>
                                             <option value="operator" {{ @$driver->user_role == 'operator' ? 'selected' : '' }}>Operator</option>
+                                            <option value="qc_technician" {{ @$driver->user_role == 'qc_technician' ? 'selected' : '' }}>QC technician</option>
                                         </select>
                                     </div>
                                 </div>

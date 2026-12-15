@@ -33,6 +33,8 @@ class DriverTrips
     public const TRUCK = 'truck';
     public const PUMP = 'pump';
 
+    public const ROLE_QC = 'qc_technician';
+
     public const NOT_STARTED = 'not_started';
     public const COMPLETED = 'completed';
 
@@ -87,6 +89,44 @@ class DriverTrips
     public function find(Driver $driver, int $id): ?Model
     {
         return $this->query($driver)->whereKey($id)->first();
+    }
+
+    // ---------------------------------------------------------------- roles
+
+    /** driver | operator | qc_technician */
+    public static function role(Driver $driver): string
+    {
+        return $driver->user_role ?: \App\Helpers\ConstantHelper::DRIVER_SUB_TYPE_TRUCK;
+    }
+
+    public static function isQc(Driver $driver): bool
+    {
+        return self::role($driver) === self::ROLE_QC;
+    }
+
+    /** The stages the login may record, or null for all (truck driver, pump operator). */
+    public static function ownedStages(Driver $driver): ?array
+    {
+        return config('driver_app.role_stages.' . self::role($driver));
+    }
+
+    public static function owns(Driver $driver, string $stage): bool
+    {
+        $owned = self::ownedStages($driver);
+
+        return $owned === null || in_array($stage, $owned, true);
+    }
+
+    /** Who records a stage, for "Waiting for ...": the first other login that owns it, else Dispatch. */
+    public static function whoOwns(string $stage, Driver $not): string
+    {
+        foreach ((array) config('driver_app.role_stages') as $role => $stages) {
+            if ($role !== self::role($not) && in_array($stage, $stages, true)) {
+                return $role;
+            }
+        }
+
+        return 'dispatch';
     }
 
     /** The selected vehicle's type; with none selected: pump for an operator (role "operator" or no mixer), else truck. */
@@ -169,14 +209,14 @@ class DriverTrips
 
     // ---------------------------------------------------------------- JSON
 
-    public function summary(Model $trip): array
+    public function summary(Model $trip, bool $full = false): array
     {
         $type = self::typeOf($trip);
         $order = $trip->order;
         $stage = self::currentStage($trip);
-        $revealed = $this->siteRevealed($trip);
+        $revealed = $full || $this->siteRevealed($trip);
         $site = $order && $revealed ? CustomerProjectSite::find($order->site_id) : null;
-        $showMix = (bool) config('driver_app.show_mix_and_customer');
+        $showMix = $full || (bool) config('driver_app.show_mix_and_customer');
         $first = self::firstStage($type);
 
         return [
@@ -203,17 +243,19 @@ class DriverTrips
     }
 
     /** Everything the trip detail / active trip screen needs. */
-    public function detail(Model $trip, Driver $driver): array
+    public function detail(Model $trip, Driver $driver, bool $full = false): array
     {
         $type = self::typeOf($trip);
         $order = $trip->order;
-        $revealed = $this->siteRevealed($trip);
+        // The QC technician sees the site, mix and customer from the start: the inspection is his job.
+        $revealed = $full || $this->siteRevealed($trip);
         $site = $order && $revealed ? CustomerProjectSite::find($order->site_id) : null;
         $stage = self::currentStage($trip);
         $sources = $this->stageSources($trip);
-        $showMix = (bool) config('driver_app.show_mix_and_customer');
+        $showMix = $full || (bool) config('driver_app.show_mix_and_customer');
         $returnTo = $stage === self::COMPLETED ? null : $this->returnTo($trip);
 
+        $readings = \App\Models\LiveTripQcReading::where('trip_type', $type)->where('trip_id', $trip->getKey())->orderBy('id')->get()->keyBy('stage');
         $stages = [];
         foreach (self::stagesOf($trip) as $key) {
             [$label, $action] = $this->stageTexts($type, $key, $trip, $returnTo);
@@ -230,12 +272,14 @@ class DriverTrips
                 'actualStart'    => $this->time($actualStart),
                 'actualEnd'      => $this->time($actualEnd),
                 'confirmedBy'    => $actualEnd ? ($sources[$key] ?? 'driver') : null,
+                'ownedByMe'      => self::owns($driver, $key),
+                'readings'       => isset($readings[$key]) ? self::readingPayload($readings[$key]) : null,
             ];
         }
 
         $toPlant = $type === self::TRUCK && $stage === self::NOT_STARTED && $trip->driver_response !== 'declined';
 
-        return $this->summary($trip) + [
+        return $this->summary($trip, $full) + [
             'vehicle'      => $this->vehiclePayload($trip),
             'pickup'       => $type === self::TRUCK ? $this->plantPayload($trip) : null,
             'returnTo'     => $returnTo,
@@ -263,7 +307,7 @@ class DriverTrips
             ],
             'instructions' => null,
             'stages'       => $stages,
-            'nextAction'   => $this->nextAction($type, $stage, $trip),
+            'nextAction'   => $this->nextAction($type, $stage, $trip, $driver),
             // Plant confirmation, cash on delivery and delivery signature do not exist in the Optimizer.
             'plant'        => $type === self::TRUCK ? ['loaded' => null, 'qc' => null, 'failedQc' => []] : null,
             'payment'      => $type === self::TRUCK ? [
@@ -291,7 +335,7 @@ class DriverTrips
      *
      *   kind  start | finish_stage | none
      */
-    private function nextAction(string $type, string $stage, Model $trip): array
+    private function nextAction(string $type, string $stage, Model $trip, ?Driver $driver = null): array
     {
         if ($stage === self::COMPLETED) {
             $a = ['kind' => 'none', 'label' => 'Trip completed'];
@@ -318,12 +362,23 @@ class DriverTrips
         $now = ScheduleClock::now();
         $enabled = $a['kind'] !== 'none';
 
+        // A stage another login records (the QC technician): no button, the app shows who it waits for.
+        $waitingFor = null;
+        if ($driver && $enabled) {
+            $due = $a['stage'] ?? $stage;
+            if (! self::owns($driver, $due)) {
+                $waitingFor = self::whoOwns($due, $driver);
+                $a = ['kind' => 'none', 'label' => 'Waiting for ' . (config('driver_app.role_labels.' . $waitingFor) ?? 'Dispatch'), 'stage' => $due];
+                $enabled = false;
+            }
+        }
+
         return $a + [
             'enabledAt'           => null,
             'enabled'             => $enabled,
             'secondsUntilEnabled' => $enabled ? 0 : null,
             'enabledInLabel'      => null,
-            'waitingFor'          => null,
+            'waitingFor'          => $waitingFor,
             'serverNow'           => $now->format('Y-m-d\TH:i:s'),
         ];
     }
@@ -334,6 +389,10 @@ class DriverTrips
     /** The trip must be on the vehicle the driver has selected. @throws DriverAppException */
     public function assertOnVehicle(Driver $driver, Model $trip): void
     {
+        // The QC technician works on the trips of the company, not on a vehicle of his own.
+        if (self::isQc($driver)) {
+            return;
+        }
         if (! $this->isOnVehicle($driver, $trip)) {
             throw new DriverAppException('VEHICLE_MISMATCH',
                 'This trip is for another ' . self::typeOf($trip) . '. Select it first (vehicles/select).', 409);
@@ -380,6 +439,7 @@ class DriverTrips
             throw new DriverAppException('TRIP_DECLINED', 'You declined this trip.', 409);
         }
         $this->assertOnVehicle($driver, $trip);
+        $this->assertOwns($driver, self::firstStage(self::typeOf($trip)));
         if ($running = $this->activeTrip($driver, (int) $trip->getKey())) {
             throw new DriverAppException('ANOTHER_TRIP_ACTIVE',
                 'Finish ' . strtolower(self::tripName($running)) . ' of order ' . $running->order_no . ' first.', 409, ['activeTripId' => $running->getKey()]);
@@ -410,6 +470,7 @@ class DriverTrips
             throw new DriverAppException('VALIDATION_ERROR', 'Unknown stage.', 422, ['stage' => 'Unknown stage. Allowed: ' . implode(', ', $stages) . '.']);
         }
         $this->assertOnVehicle($driver, $trip);
+        $this->assertOwns($driver, $stage);
 
         $current = self::currentStage($trip);
         if ($trip->{'actual_' . $stage . '_end'} !== null) {
@@ -427,6 +488,28 @@ class DriverTrips
         $this->stages->finish($trip, $stage, $at, LiveTripStageEvent::DRIVER, $lat, $lng);
 
         return ['trip' => $trip->fresh(), 'alreadyDone' => false];
+    }
+
+    /** What the QC technician recorded at a stage. */
+    public static function readingPayload(\App\Models\LiveTripQcReading $r): array
+    {
+        return [
+            'slumpMm'       => $r->slump_mm,
+            'temperatureC'  => $r->temperature_c,
+            'cubes'         => $r->cubes,
+            'remarks'       => $r->remarks,
+            'recordedAt'    => $r->recorded_at ? $r->recorded_at->format('Y-m-d\TH:i:s') : null,
+            'recordedBy'    => $r->driver_id ? trim((string) Driver::whereKey($r->driver_id)->value('name')) : null,
+        ];
+    }
+
+    /** @throws DriverAppException */
+    public function assertOwns(Driver $driver, string $stage): void
+    {
+        if (! self::owns($driver, $stage)) {
+            $who = config('driver_app.role_labels.' . self::whoOwns($stage, $driver)) ?? 'Dispatch';
+            throw new DriverAppException('STAGE_NOT_YOURS', 'This step is recorded by ' . $who . '.', 403, ['stage' => $stage]);
+        }
     }
 
     /** "Trip 2" for a truck trip, "Pump job 1" for a pump job (they are numbered separately). */

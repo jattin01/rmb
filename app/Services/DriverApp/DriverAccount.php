@@ -197,7 +197,9 @@ class DriverAccount
             'name'          => trim((string) $driver->name),
             'phone'         => $driver->phone,
             'email'         => $driver->email_id,
-            'role'          => $driver->user_role === ConstantHelper::DRIVER_SUB_TYPE_PUMP ? 'operator' : 'driver',
+            // driver | operator | qc_technician; stages = what this login may record (null = every stage)
+            'role'          => $driver->user_role ?: 'driver',
+            'stages'        => DriverTrips::ownedStages($driver),
             'licenseNo'     => $driver->license_no,
             'licenseExpiry' => $driver->license_expiry,
             'company'       => $company?->comp_name,
@@ -218,7 +220,7 @@ class DriverAccount
             'tokenType'    => 'Bearer',
             'driver'       => $this->profile($driver),
             'vehicles'     => $vehicles,
-            'nextStep'     => $driver->active_vehicle_id ? 'home' : ($vehicles ? 'select_vehicle' : 'no_vehicle'),
+            'nextStep'     => DriverTrips::isQc($driver) ? 'qc_home' : ($driver->active_vehicle_id ? 'home' : ($vehicles ? 'select_vehicle' : 'no_vehicle')),
         ];
     }
 

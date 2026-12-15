@@ -65,11 +65,34 @@ POST location              {"points": [{"latitude", "longitude", "speed" (m/s), 
 - The **site, the customer and the mix** are given **after loading** (`siteRevealed`); before that only `pickup` (the plant).
 - One running trip per vehicle (`409 ANOTHER_TRIP_ACTIVE`). A trip of another of the driver's vehicles: `start` switches to it.
 
+### The logins of the app (`me` -> `role`)
+
+| `role` | Who | What he records (`stages`) |
+|---|---|---|
+| `driver` | truck driver | every stage of his trips |
+| `operator` | pump operator (at RMB the DCO: drives the pump, installs it, pumps) | every stage of the pump job |
+| `qc_technician` | the quality team: plant QC and site inspection | `qc`, `insp` (see below) |
+
+- `me` and `auth/verify-otp` give `role` and `stages` (`null` = every stage). Admin sets the role of a driver (Drivers -> Role) and the operator of a pump (Pumps -> Operator Name).
+- A stage another login records has **no button**: `nextAction.kind` is `none`, `nextAction.label` says "Waiting for the QC technician" and `nextAction.waitingFor` is the role (`qc_technician`, `dco`, `dispatch`). Each stage also has `ownedByMe`. A tap on it answers `403 STAGE_NOT_YOURS`. Dispatch can record any stage.
+- The operator of a pump is told of its jobs (push and notification list).
+
+### QC technician
+
+A separate login (not a driver, not a pump operator). He has no truck or pump (`nextStep` = `qc_home`); he works on the trips of his company, truck and pump jobs together. A truck trip and a pump job have their own ids, so the paths carry the kind (`truck` or `pump`).
+
+1. `GET qc/trips?filter=needs_me|today|upcoming|done` - the trips of today; the ones waiting for him first (`needsMe`).
+2. `GET qc/trips/{type}/{id}` - order, truck number, **DN number** (`null`: the Optimizer has none until the ERP link), grade / mix code, quantity, site and customer (shown from the start), the stages and the `qc` block (`canAct`, `requiredReadings`).
+3. `POST qc/trips/pump/{id}/start` - starts the plant QC of a pump job (a truck trip starts with loading, the driver's).
+4. `POST qc/trips/{type}/{id}/stage` `{stage: "qc"|"insp", slumpMm?, temperatureC?, cubes?, remarks?, at?}` - finishes plant QC or the site inspection. At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are **required**, `cubes` (whole number) and `remarks` are optional; a missing or wrong value answers `422 VALIDATION_ERROR` with `fields` and the trip stays as it was. The same tap again (a retry) answers `alreadyDone: true` and adds no second reading. The readings are shown on the stage (`stages[].readings`). Dispatch sees them on the stages of the order (order tracking), and the technician gets a `qc_needed` notification (and push) once for each trip that reaches plant QC or the site inspection.
+
 ## 5. All endpoints
 
 **Used by the Optimizer (28):** `GET app/config` · `POST auth/send-otp` · `auth/resend-otp` · `auth/verify-otp` · `auth/refresh` · `auth/sign-out` · `GET me` · `POST me/photo` · `GET vehicles` · `POST vehicles/select` · `POST devices` · `devices/remove` · `GET home` · `GET trips` · `GET trips/history` · `GET trips/{id}` · `POST trips/{id}/accept` · `decline` · `start` · `stage` · `rejection` · `POST location` · `GET notifications` · `POST notifications/{id}/read` · `notifications/read-all` · `GET reasons` · `GET issues` · `POST issues`.
 
 **Not used by the Optimizer (the path exists, the answer is empty or `409 NOT_AVAILABLE`):** `POST me/availability` · `GET/POST trips/{id}/payment` · `GET cash` · `POST trips/{id}/pod` · `GET trips/{id}/delivery-note` · `GET delivery-notes/{no}` · `GET/POST trips/{id}/handover` · `GET/POST messages` · `support/*` · `POST firebase/token` · `POST chat-files`.
+
+**QC technician (4):** `GET qc/trips` · `GET qc/trips/{type}/{id}` · `POST qc/trips/{type}/{id}/start` · `POST qc/trips/{type}/{id}/stage`.
 
 Details of every call: the Swagger console.
 
@@ -102,6 +125,8 @@ Details of every call: the Swagger console.
 | `TRIP_NOT_FOUND` | 404 | not on the driver's list (maybe reassigned) |
 | `TRIP_ALREADY_STARTED`, `TRIP_DECLINED`, `TRIP_NOT_STARTED` | 409 | wrong moment for accept / start / stage |
 | `STAGE_MISMATCH` | 409 | not the current stage (`currentStage`): refresh the trip |
+| `STAGE_NOT_YOURS` | 403 | the stage is recorded by another login (the QC technician); Dispatch can record it |
+| `NOT_QC_TECHNICIAN` | 403 | the login is not a QC technician (the `qc/*` calls) |
 | `REJECTION_NOT_ALLOWED` | 409 | the load has not reached the site |
 | `NOT_AVAILABLE` | 409 / 404 | the part is not used by the Optimizer |
 

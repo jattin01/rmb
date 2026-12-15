@@ -3,7 +3,7 @@
   "info": {
     "title": "RMB Optimizer -- Driver API (v1)",
     "version": "1.0.0",
-    "description": "The driver app API of the **RMB Optimizer**: truck drivers and pump operators.\n\nIt is the same driver app as the AntFast Cash order app, pointed at the Optimizer: same paths, same JSON. The app only\nneeds the Optimizer's address as its base URL.\n\n**What the Optimizer does with it**\n- A driver signs in with the phone number saved on his driver record (a code is sent to it).\n- The trips shown are the ones the Optimizer scheduled for his truck or pump.\n- Every stage the driver taps is saved on the trip (`actual_*` times) and changes the Live Schedule, the forecast and the\n  Production Manager's decision.\n- The phone's GPS points are used for a truck only when its GPS unit (Wialon) gives no position.\n\n**Not used by the Optimizer** (answered with an empty result so no screen breaks): cash on delivery, delivery note\nsignature, chat and support, hand over of a trip.\n\nAll times are `YYYY-MM-DDTHH:mm:ss` in the schedule timezone (Asia/Dubai). Errors are `{ \"code\": \"...\", \"message\": \"...\" }`;\na validation error also has `fields`. Show `message` to the driver as it is and branch on `code`.\n\n> The sign-in code is not sent by SMS yet: outside production it is always `123456`.\n"
+    "description": "The driver app API of the **RMB Optimizer**: truck drivers, pump operators and QC technicians.\n\nIt is the same driver app as the AntFast Cash order app, pointed at the Optimizer: same paths, same JSON. The app only\nneeds the Optimizer's address as its base URL.\n\n**What the Optimizer does with it**\n- A driver signs in with the phone number saved on his driver record (a code is sent to it).\n- The trips shown are the ones the Optimizer scheduled for his truck or pump.\n- Every stage the driver taps is saved on the trip (`actual_*` times) and changes the Live Schedule, the forecast and the\n  Production Manager's decision.\n- The phone's GPS points are used for a truck only when its GPS unit (Wialon) gives no position.\n\n**Logins** (`GET /me` -> `role`, and `stages` = what the login may record; `null` = every stage)\n- `driver` (truck) and `operator` (pump; the operator is the DCO, driver cum operator): every stage of their trips.\n- `qc_technician`: plant `qc` and site `insp` of every trip of the company, with slump, temperature, cubes and remarks (`/qc/trips`).\n  He has no truck or pump of his own (`nextStep` = `qc_home`).\nA stage another login records has no button: `nextAction.kind` is `none`, `nextAction.waitingFor` names the login, and a tap answers\n`403 STAGE_NOT_YOURS`. Dispatch can record any stage.\n\n**Not used by the Optimizer** (answered with an empty result so no screen breaks): cash on delivery, delivery note\nsignature, chat and support, hand over of a trip.\n\nAll times are `YYYY-MM-DDTHH:mm:ss` in the schedule timezone (Asia/Dubai). Errors are `{ \"code\": \"...\", \"message\": \"...\" }`;\na validation error also has `fields`. Show `message` to the driver as it is and branch on `code`.\n\n> The sign-in code is not sent by SMS yet: outside production it is always `123456`.\n"
   },
   "servers": [
     {
@@ -68,6 +68,10 @@
     {
       "name": "Support",
       "description": "Support tickets for general help. Problems on a trip still go to POST /issues."
+    },
+    {
+      "name": "QC technician",
+      "description": "A separate login: plant QC and site inspection with slump, temperature, cubes and remarks."
     }
   ],
   "paths": {
@@ -8016,6 +8020,387 @@
           }
         }
       }
+    },
+    "/qc/trips": {
+      "get": {
+        "operationId": "get_qc_trips",
+        "summary": "Today's trips of the company (QC technician)",
+        "tags": [
+          "QC technician"
+        ],
+        "description": "Truck trips and pump jobs of the technician's company for today, and trips still running. The ones waiting for him come first (`needsMe`).",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs_me",
+                "today",
+                "upcoming",
+                "done"
+              ],
+              "default": "needs_me"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filter": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object"
+                    },
+                    "trips": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/TripCard"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "needsMe": {
+                                "type": "boolean"
+                              },
+                              "mine": {
+                                "type": "string",
+                                "enum": [
+                                  "now",
+                                  "later",
+                                  "done"
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qc/trips/{type}/{tripId}": {
+      "get": {
+        "operationId": "get_qc_trip",
+        "summary": "Trip detail for the QC technician",
+        "tags": [
+          "QC technician"
+        ],
+        "description": "Order, truck number, DN number (null until the ERP link), grade / mix code, quantity, site and the stages with the readings recorded so far. The site, mix and customer are shown from the start.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "truck",
+                "pump"
+              ]
+            },
+            "description": "The kind of trip (a truck trip and a pump job have their own ids)."
+          },
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trip with `qc` (canAct, requiredReadings, truckNo, dnNumber, grade, mixCode, quantityM3).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trip": {
+                      "$ref": "#/components/schemas/TripDetail"
+                    },
+                    "alreadyDone": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qc/trips/{type}/{tripId}/start": {
+      "post": {
+        "operationId": "post_qc_trip_start",
+        "summary": "Start the plant QC of a pump job",
+        "tags": [
+          "QC technician"
+        ],
+        "description": "A pump job starts with its plant QC, which is the technician's. A truck trip starts with loading (the driver's), so this is for pump jobs.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "truck",
+                "pump"
+              ]
+            },
+            "description": "The kind of trip (a truck trip and a pump job have their own ids)."
+          },
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "description": "When it was tapped (an offline tap), YYYY-MM-DDTHH:mm:ss."
+                  },
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "longitude": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip with `qc` (canAct, requiredReadings, truckNo, dnNumber, grade, mixCode, quantityM3).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trip": {
+                      "$ref": "#/components/schemas/TripDetail"
+                    },
+                    "alreadyDone": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qc/trips/{type}/{tripId}/stage": {
+      "post": {
+        "operationId": "post_qc_trip_stage",
+        "summary": "Finish plant QC or the site inspection, with the readings",
+        "tags": [
+          "QC technician"
+        ],
+        "description": "Finishes `qc` or `insp` and starts the next stage. Only the current stage can be finished (`STAGE_MISMATCH`); any other stage is `403 STAGE_NOT_YOURS`. At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are required, `cubes` and `remarks` are optional (`422 VALIDATION_ERROR`, `fields`). Retry-safe: the same stage again is `200` with `alreadyDone: true` and no second reading.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "truck",
+                "pump"
+              ]
+            },
+            "description": "The kind of trip (a truck trip and a pump job have their own ids)."
+          },
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "stage"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "qc",
+                      "insp"
+                    ]
+                  },
+                  "slumpMm": {
+                    "type": "number",
+                    "example": 95
+                  },
+                  "temperatureC": {
+                    "type": "number",
+                    "example": 28.5
+                  },
+                  "cubes": {
+                    "type": "integer",
+                    "example": 6
+                  },
+                  "remarks": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "When it was tapped (an offline tap), YYYY-MM-DDTHH:mm:ss."
+                  },
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "longitude": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip with `qc` (canAct, requiredReadings, truckNo, dnNumber, grade, mixCode, quantityM3).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trip": {
+                      "$ref": "#/components/schemas/TripDetail"
+                    },
+                    "alreadyDone": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8497,9 +8882,9 @@
             "type": "string",
             "enum": [
               "driver",
-              "operator"
-            ],
-            "description": "`operator` = pump operator."
+              "operator",
+              "qc_technician"
+            ]
           },
           "licenseNo": {
             "type": "string",
@@ -8598,6 +8983,14 @@
             "type": "string",
             "nullable": true,
             "description": "1.5.0: when the switch last changed."
+          },
+          "stages": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "The stages this login may record; null = every stage."
           }
         }
       },

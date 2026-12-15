@@ -803,7 +803,17 @@
             if (s.state !== 'pending') {
                 action += '<button class="btn export-btn btn-sm" onclick="osEdit(\'' + s.key + '\')">Edit times</button>';
             }
-            return '<tr><td><strong>' + otEscape(s.label) + '</strong>' + (s.state === 'current' ? ' <span class="text-muted small">· now</span>' : '') + '</td>'
+            var readings = '';
+            if (s.readings) {
+                var r = s.readings;
+                var parts = [];
+                if (r.slumpMm !== null) { parts.push('Slump ' + r.slumpMm + ' mm'); }
+                if (r.temperatureC !== null) { parts.push(r.temperatureC + ' °C'); }
+                if (r.cubes !== null) { parts.push(r.cubes + ' cubes'); }
+                if (r.remarks) { parts.push(otEscape(r.remarks)); }
+                readings = '<div class="small text-muted">QC' + (r.recordedBy ? ' (' + otEscape(r.recordedBy) + ')' : '') + ': ' + parts.join(' · ') + '</div>';
+            }
+            return '<tr><td><strong>' + otEscape(s.label) + '</strong>' + (s.state === 'current' ? ' <span class="text-muted small">· now</span>' : '') + readings + '</td>'
                 + '<td>' + (s.plannedStart ? s.plannedStart.slice(11) + ' - ' + (s.plannedEnd || '').slice(11) : '-') + '</td>'
                 + '<td>' + actual + '</td>'
                 + '<td>' + (s.source ? otEscape(OS_SOURCES[s.source] || s.source) : '-') + '</td>'

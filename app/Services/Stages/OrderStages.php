@@ -147,6 +147,7 @@ class OrderStages
         $sources = LiveTripStageEvent::where('trip_type', $type)->where('trip_id', $job->id)->where('applied', true)->orderBy('id')->get()
             ->groupBy('stage')->map(fn ($events) => ['start' => $events->where('kind', 'start')->last()?->source, 'end' => $events->where('kind', 'end')->last()?->source]);
 
+        $readings = \App\Models\LiveTripQcReading::where('trip_type', $type)->where('trip_id', $job->id)->orderBy('id')->get()->keyBy('stage');
         $stages = [];
         $started = false;
         foreach ($keys as $k) {
@@ -160,6 +161,8 @@ class OrderStages
                 'minutes' => $job->{"actual_{$k}_time"} !== null ? (int) $job->{"actual_{$k}_time"} : null,
                 'source' => $end ? ($sources[$k]['end'] ?? null) : ($sources[$k]['start'] ?? null),
                 'state' => $end ? 'done' : ($start ? 'current' : 'pending'),
+                // What the QC technician recorded (slump, temperature, cubes, remarks); null when nothing was.
+                'readings' => isset($readings[$k]) ? \App\Services\DriverApp\DriverTrips::readingPayload($readings[$k]) : null,
             ];
         }
 

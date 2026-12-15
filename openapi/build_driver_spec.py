@@ -24,7 +24,7 @@ TEXT = [
     ('created by RMB admin', 'created on the Optimizer by RMB admin'),
 ]
 
-DESCRIPTION = """The driver app API of the **RMB Optimizer**: truck drivers and pump operators.
+DESCRIPTION = """The driver app API of the **RMB Optimizer**: truck drivers, pump operators and QC technicians.
 
 It is the same driver app as the AntFast Cash order app, pointed at the Optimizer: same paths, same JSON. The app only
 needs the Optimizer's address as its base URL.
@@ -36,6 +36,13 @@ needs the Optimizer's address as its base URL.
   Production Manager's decision.
 - The phone's GPS points are used for a truck only when its GPS unit (Wialon) gives no position.
 
+**Logins** (`GET /me` -> `role`, and `stages` = what the login may record; `null` = every stage)
+- `driver` (truck) and `operator` (pump; the operator is the DCO, driver cum operator): every stage of their trips.
+- `qc_technician`: plant `qc` and site `insp` of every trip of the company, with slump, temperature, cubes and remarks (`/qc/trips`).
+  He has no truck or pump of his own (`nextStep` = `qc_home`).
+A stage another login records has no button: `nextAction.kind` is `none`, `nextAction.waitingFor` names the login, and a tap answers
+`403 STAGE_NOT_YOURS`. Dispatch can record any stage.
+
 **Not used by the Optimizer** (answered with an empty result so no screen breaks): cash on delivery, delivery note
 signature, chat and support, hand over of a trip.
 
@@ -44,6 +51,51 @@ a validation error also has `fields`. Show `message` to the driver as it is and 
 
 > The sign-in code is not sent by SMS yet: outside production it is always `123456`.
 """
+
+
+def qc_paths():
+    """The QC technician's endpoints (they are not in the Cash app)."""
+    err = {'description': 'Error', 'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ErrorResponse'}}}}
+    type_param = {'name': 'type', 'in': 'path', 'required': True, 'schema': {'type': 'string', 'enum': ['truck', 'pump']},
+                  'description': 'The kind of trip (a truck trip and a pump job have their own ids).'}
+    id_param = {'name': 'tripId', 'in': 'path', 'required': True, 'schema': {'type': 'integer'}}
+    trip_out = {'description': 'The trip with `qc` (canAct, requiredReadings, truckNo, dnNumber, grade, mixCode, quantityM3).',
+                'content': {'application/json': {'schema': {'type': 'object', 'properties': {
+                    'trip': {'$ref': '#/components/schemas/TripDetail'}, 'alreadyDone': {'type': 'boolean'}}}}}}
+    gps = {'at': {'type': 'string', 'description': 'When it was tapped (an offline tap), YYYY-MM-DDTHH:mm:ss.'},
+           'latitude': {'type': 'number'}, 'longitude': {'type': 'number'}}
+    return {
+        '/qc/trips': {'get': {
+            'operationId': 'get_qc_trips', 'summary': "Today's trips of the company (QC technician)", 'tags': ['QC technician'],
+            'description': "Truck trips and pump jobs of the technician's company for today, and trips still running. The ones waiting for him come first (`needsMe`).",
+            'parameters': [{'name': 'filter', 'in': 'query', 'schema': {'type': 'string', 'enum': ['needs_me', 'today', 'upcoming', 'done'], 'default': 'needs_me'}}],
+            'responses': {'200': {'description': 'OK', 'content': {'application/json': {'schema': {'type': 'object', 'properties': {
+                'filter': {'type': 'string'}, 'counts': {'type': 'object'},
+                'trips': {'type': 'array', 'items': {'allOf': [{'$ref': '#/components/schemas/TripCard'},
+                    {'type': 'object', 'properties': {'needsMe': {'type': 'boolean'}, 'mine': {'type': 'string', 'enum': ['now', 'later', 'done']}}}]}}}}}}},
+                '403': err}}},
+        '/qc/trips/{type}/{tripId}': {'get': {
+            'operationId': 'get_qc_trip', 'summary': 'Trip detail for the QC technician', 'tags': ['QC technician'],
+            'description': 'Order, truck number, DN number (null until the ERP link), grade / mix code, quantity, site and the stages with the readings recorded so far. The site, mix and customer are shown from the start.',
+            'parameters': [type_param, id_param], 'responses': {'200': trip_out, '404': err}}},
+        '/qc/trips/{type}/{tripId}/start': {'post': {
+            'operationId': 'post_qc_trip_start', 'summary': 'Start the plant QC of a pump job', 'tags': ['QC technician'],
+            'description': "A pump job starts with its plant QC, which is the technician's. A truck trip starts with loading (the driver's), so this is for pump jobs.",
+            'parameters': [type_param, id_param],
+            'requestBody': {'required': False, 'content': {'application/json': {'schema': {'type': 'object', 'properties': gps}}}},
+            'responses': {'200': trip_out, '403': err, '404': err}}},
+        '/qc/trips/{type}/{tripId}/stage': {'post': {
+            'operationId': 'post_qc_trip_stage', 'summary': 'Finish plant QC or the site inspection, with the readings', 'tags': ['QC technician'],
+            'description': 'Finishes `qc` or `insp` and starts the next stage. Only the current stage can be finished (`STAGE_MISMATCH`); any other stage is `403 STAGE_NOT_YOURS`. '
+                           'At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are required, `cubes` and `remarks` are optional (`422 VALIDATION_ERROR`, `fields`). '
+                           'Retry-safe: the same stage again is `200` with `alreadyDone: true` and no second reading.',
+            'parameters': [type_param, id_param],
+            'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'required': ['stage'], 'properties': {
+                'stage': {'type': 'string', 'enum': ['qc', 'insp']},
+                'slumpMm': {'type': 'number', 'example': 95}, 'temperatureC': {'type': 'number', 'example': 28.5},
+                'cubes': {'type': 'integer', 'example': 6}, 'remarks': {'type': 'string', 'maxLength': 500}} | gps}}}},
+            'responses': {'200': trip_out, '403': err, '404': err, '409': err, '422': err}}},
+    }
 
 
 def refs(node, found):
@@ -75,9 +127,10 @@ def main():
     spec = json.loads(src.read_text(encoding='utf8'))
 
     paths = {p: spec['paths'][p] for p in PATHS if p in spec['paths']}
-    missing = [p for p in PATHS if p not in spec['paths']]
+    missing = [p for p in PATHS if p not in spec['paths'] and not p.startswith('/qc/')]
     if missing:
         sys.exit('Not in the Cash spec: ' + ', '.join(missing))
+    paths.update(qc_paths())
 
     # The schemas the kept paths use, and those they use in turn.
     need, todo = set(), set()
@@ -92,6 +145,12 @@ def main():
         refs(schemas[name], more)
         todo |= more - need
 
+    # The profile has more logins than the Cash app (QC technician) and says what each may record.
+    profile = schemas.get('DriverProfile', {}).get('properties', {})
+    if 'role' in profile:
+        profile['role'] = {'type': 'string', 'enum': ['driver', 'operator', 'qc_technician']}
+    profile['stages'] = {'type': 'array', 'nullable': True, 'items': {'type': 'string'}, 'description': 'The stages this login may record; null = every stage.'}
+
     tags = sorted({t for item in paths.values() for op in item.values() for t in op.get('tags', [])})
     order = [t['name'] for t in spec.get('tags', [])]
     out = {
@@ -102,7 +161,7 @@ def main():
             {'url': 'http://localhost/api/driver/v1', 'description': 'Local'},
         ],
         'security': spec.get('security', [{'bearerAuth': []}]),
-        'tags': [t for t in spec.get('tags', []) if t['name'] in tags] or [{'name': t} for t in tags],
+        'tags': [t for t in spec.get('tags', []) if t['name'] in tags] + [{'name': 'QC technician', 'description': 'A separate login: plant QC and site inspection with slump, temperature, cubes and remarks.'}],
         'paths': reword(paths),
         'components': {
             'securitySchemes': spec['components'].get('securitySchemes', {}),

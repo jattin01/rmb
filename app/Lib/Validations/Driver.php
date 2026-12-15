@@ -85,14 +85,17 @@ class Driver
                     'max:'.ValidationConstantHelper::MAX_USERNAME_LIMIT,
                     Rule::unique('drivers', 'username') -> ignore($this -> request -> driver_id)
                 ],
+                // A QC technician does not drive: no licence is asked for him.
                 'license_no' => [
-                    'required',
+                    Rule::requiredIf(fn () => $this -> request -> user_role !== 'qc_technician'),
+                    'nullable',
                     'string',
                     'min:7',
                     // 'max:'.ValidationConstantHelper::DEFAULT_CHARACTER_LIMIT
                 ],
                 'license_expiry' => [
-                    'required',
+                    Rule::requiredIf(fn () => $this -> request -> user_role !== 'qc_technician'),
+                    'nullable',
                     'date',
                 ],
                 'image'=>['nullable']

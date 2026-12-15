@@ -5,6 +5,7 @@ use App\Http\Controllers\DriverApi\IssueController;
 use App\Http\Controllers\DriverApi\LocationController;
 use App\Http\Controllers\DriverApi\NotificationController;
 use App\Http\Controllers\DriverApi\ProfileController;
+use App\Http\Controllers\DriverApi\QcController;
 use App\Http\Controllers\DriverApi\TripController;
 use App\Http\Controllers\DriverApi\UnusedController;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,14 @@ Route::middleware(['auth:sanctum', 'driver.api'])->name('driver.')->group(functi
     Route::post('support/tickets/{id}/messages', [UnusedController::class, 'ticketAction'])->whereNumber('id')->name('support.tickets.reply');
     Route::post('support/tickets/{id}/close',    [UnusedController::class, 'ticketAction'])->whereNumber('id')->name('support.tickets.close');
     Route::get('cash', [UnusedController::class, 'cash'])->name('cash');
+
+    // QC technician: a separate login, works on the trips of the company (no truck or pump of his own).
+    Route::prefix('qc/trips')->name('qc.')->group(function () {
+        Route::get('/',                         [QcController::class, 'index'])->name('trips');
+        Route::get('{type}/{id}',               [QcController::class, 'show'])->whereNumber('id')->name('trips.show');
+        Route::post('{type}/{id}/start',        [QcController::class, 'start'])->whereNumber('id')->name('trips.start');
+        Route::post('{type}/{id}/stage',        [QcController::class, 'stage'])->whereNumber('id')->name('trips.stage');
+    });
 
     // Works without a vehicle too: the assigned trips are shown, and nextStep says what to do.
     Route::get('home', [TripController::class, 'home'])->name('home');

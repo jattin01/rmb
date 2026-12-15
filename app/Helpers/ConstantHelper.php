@@ -141,6 +141,8 @@ class ConstantHelper
     const RETURN_LIVE_KEY = "return";
     const DRIVER_SUB_TYPE_PUMP = "operator";
     const DRIVER_SUB_TYPE_TRUCK= "driver";
+    // Driver app login besides the truck driver and the pump operator: the QC technician.
+    const DRIVER_SUB_TYPE_QC = "qc_technician";
 
     const TRIP_ACTIVITIES = [
         self::BATCHING, self::INTERNAL_QC, self::ON_SITE_TRAVEL, self::ON_SITE_INSP, self::POURING, self::CLEAN_ON_SITE, self::RETURN

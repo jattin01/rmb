@@ -3,6 +3,7 @@
 namespace App\Services\DriverApp;
 
 use App\Helpers\ScheduleClock;
+use App\Models\Driver;
 use App\Models\DriverNotification;
 use App\Models\LiveOrderPumpSchedule;
 use App\Models\LiveOrderSchedule;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  *   trip_assigned   a trip that has not started was given to the driver
  *   trip_changed    its time, truck or driver changed
  *   trip_cancelled  it is no longer on the schedule
+ *   qc_needed       (QC technician) a trip of his company is at plant QC or at the site inspection
  *
  * It only reads the schedule and writes notifications, and pushes them to the phones (driver:notify, every minute): the scheduling engine and the places that
  * give trips to drivers are not touched. A trip is told again only when what the driver needs to know about it changes.
@@ -51,7 +53,55 @@ class DriverNotifier
             }
         }
 
-        return $written + $this->cancelled($today);
+        return $written + $this->cancelled($today) + $this->qcNeeded();
+    }
+
+    /**
+     * The QC technicians of a company are told once for each trip and stage: a trip that reached plant QC or the site inspection,
+     * and a pump job about to start (its plant QC is the technician's).
+     */
+    private function qcNeeded(): int
+    {
+        $written = 0;
+        $technicians = Driver::where('user_role', DriverTrips::ROLE_QC)->where('status', 'Active')->whereNotNull('group_company_id')->get()->groupBy('group_company_id');
+        $stages = (array) config('driver_app.role_stages.' . DriverTrips::ROLE_QC);
+        foreach ($technicians as $companyId => $group) {
+            $today = ScheduleClock::operatingDate((int) $companyId);
+            $soon = ScheduleClock::now()->addMinutes((int) config('driver_app.qc.notify_before_minutes', 30));
+            foreach ([DriverTrips::TRUCK, DriverTrips::PUMP] as $type) {
+                $first = 'actual_' . DriverTrips::firstStage($type) . '_start';
+                $trips = DriverTrips::modelFor($type)::where('status', 'Active')->where('group_company_id', $companyId)
+                    ->where(fn ($q) => $q->where(fn ($q2) => $q2->whereNotNull($first)->whereNull('actual_return_end'))
+                        // A pump job not started: about to start today.
+                        ->orWhere(fn ($q2) => $type === DriverTrips::PUMP
+                            ? $q2->whereNull($first)->whereDate('schedule_date', $today)->where('planned_qc_start', '<=', $soon)
+                                ->where(fn ($q3) => $q3->whereNull('driver_response')->orWhere('driver_response', '!=', 'declined'))
+                            : $q2->whereRaw('1 = 0')))->get();
+                foreach ($trips as $trip) {
+                    $stage = DriverTrips::currentStage($trip);
+                    $due = $stage === DriverTrips::NOT_STARTED ? DriverTrips::firstStage($type) : $stage;
+                    if (! in_array($due, $stages, true)) {
+                        continue;
+                    }
+                    $sig = $type . ':' . $trip->getKey() . ':' . $due;
+                    foreach ($group as $technician) {
+                        $told = DriverNotification::where('driver_id', $technician->id)->where('trip_type', $type)->where('trip_id', $trip->getKey())
+                            ->where('category', 'qc_needed')->get()->contains(fn ($n) => ($n->data['sig'] ?? null) === $sig);
+                        if ($told) {
+                            continue;
+                        }
+                        $vehicle = $type === DriverTrips::PUMP ? Pump::find($trip->pump_id)?->pump_name : TransitMixer::find($trip->transit_mixer_id)?->truck_name;
+                        $this->write((int) $technician->id, $type, (int) $trip->getKey(), 'qc_needed',
+                            $due === 'qc' ? 'Plant QC needed' : 'Site inspection needed',
+                            'Order ' . $trip->order_no . ' · ' . strtolower(DriverTrips::tripName($trip)) . ($vehicle ? ' · ' . $vehicle : '') . ($trip->order?->site ? ' · ' . $trip->order->site : ''),
+                            ['sig' => $sig, 'stage' => $due]);
+                        $written++;
+                    }
+                }
+            }
+        }
+
+        return $written;
     }
 
     /** A trip the driver was told about that is no longer an active, not started trip of his. */

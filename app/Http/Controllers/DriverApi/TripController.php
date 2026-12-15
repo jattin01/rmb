@@ -57,7 +57,7 @@ class TripController extends Controller
         return response()->json([
             'driver'     => $this->account->profile($driver),
             'vehicle'    => collect($vehicles)->first(fn ($v) => $v['isSelected']),
-            'nextStep'   => $driver->active_vehicle_id ? 'home' : ($vehicles ? 'select_vehicle' : 'no_vehicle'),
+            'nextStep'   => DriverTrips::isQc($driver) ? 'qc_home' : ($driver->active_vehicle_id ? 'home' : ($vehicles ? 'select_vehicle' : 'no_vehicle')),
             'activeTrip' => $active && $driver->active_vehicle_id ? $this->trips->detail($active, $driver) : null,
             'nextTrip'   => $next ? $this->trips->summary($next) : null,
             'today'      => [

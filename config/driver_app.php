@@ -58,4 +58,22 @@ return [
             'return'   => ['Returning to yard', 'Back at yard'],
         ],
     ],
+
+    // Which stages each login may record. A role that is not listed does every stage of its trips (truck driver, pump operator; the pump operator is the DCO of RMB).
+    // A stage a login does not own shows "Waiting for ..." on its big button; Dispatch can still record it.
+    //   qc_technician  plant QC and site inspection of truck and pump trips, with slump, temperature, cubes and remarks
+    'role_stages' => [
+        'qc_technician' => ['qc', 'insp'],
+    ],
+    'role_labels' => ['qc_technician' => 'the QC technician', 'operator' => 'the pump operator', 'driver' => 'the driver'],
+
+    // QC technician: the readings asked at the site inspection of a truck trip (slump and temperature are required, cubes and remarks optional).
+    'qc' => [
+        'required_at' => 'insp',
+        // The technician is told of a pump job this many minutes before its planned plant QC.
+        'notify_before_minutes' => 30,
+        'slump_max_mm' => 300,
+        'temperature_min_c' => 0,
+        'temperature_max_c' => 60,
+    ],
 ];
