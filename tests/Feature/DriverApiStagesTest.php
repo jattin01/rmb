@@ -221,7 +221,7 @@ class DriverApiStagesTest extends TestCase
         $this->assertSame('travel', $mismatch['currentStage']);
         $this->assertStringContainsString('On the way to site', $mismatch['message']);
 
-        $unknown = $this->postJson($this->url(2, 'stage'), ['stage' => 'install'], $this->auth)->assertStatus(422)->json();
+        $unknown = $this->postJson($this->url(2, 'stage'), ['stage' => 'bogus'], $this->auth)->assertStatus(422)->json();
         $this->assertSame('VALIDATION_ERROR', $unknown['code']);
         $this->assertStringContainsString('loading', $unknown['fields']['stage']);
 

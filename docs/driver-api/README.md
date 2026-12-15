@@ -57,7 +57,7 @@ POST location              {"points": [{"latitude", "longitude", "speed" (m/s), 
 ```
 
 - **Truck stages:** `loading → qc → travel → insp → pouring → cleaning → return` (cleaning can be at the plant: then `return` comes before `cleaning`; follow `stages[]`).
-- **Pump stages:** `qc → travel → insp → pouring → cleaning → return`. There is **no `install` stage** (the Cash app has one).
+- **Pump stages:** `qc → travel → insp → install → pouring → cleaning → return`. The pump is installed at the site (`install`) before it pumps. Trucks have no `install` stage.
 - Only the **current** stage can be finished (`409 STAGE_MISMATCH` with `currentStage`). The same stage again answers `200 {"alreadyDone": true}`. Closing a stage starts the next one.
 - **No time rules:** the driver may tap at any time (the button is always enabled while there is something to do). The dispatcher checks the times. `nextAction.enabled` is `true`.
 - **Offline:** queue `start`, `stage`, `accept`, `decline` with the time the driver tapped as `at` (up to 12 h old). A time in the future is replaced by the server time.

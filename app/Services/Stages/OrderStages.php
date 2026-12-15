@@ -21,7 +21,7 @@ class OrderStages
     /** Names Dispatch uses (the engine's own names stay as they are). */
     public const LABELS = [
         'loading' => 'Loading', 'qc' => 'Plant QC', 'travel' => 'Outbound travel', 'insp' => 'Site QC (inspection)',
-        'pouring' => 'Pouring', 'cleaning' => 'Cleaning', 'return' => 'Return',
+        'install' => 'Pump installation', 'pouring' => 'Pouring', 'cleaning' => 'Cleaning', 'return' => 'Return',
     ];
 
     public function __construct(private TripStages $stages) {}

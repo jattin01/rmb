@@ -131,17 +131,30 @@ class Order extends Model implements HasMedia
             ->orderBy('loading_start');
     }
 
+    /** Does the live pump table keep the installation stage (migration 2026_12_15_000001)? Checked once per request. */
+    private static function livePumpKeepsInstall(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('live_order_pump_schedules', 'planned_install_time');
+    }
+
     public function pump_schedule()
     {
-        return $this -> hasMany(OrderPumpSchedule::class, 'order_id', 'id') -> select('order_id', 'group_company_id',
+        // The planned installation (order_pump_schedules.install_*) goes to the live pump trip as its install stage.
+        $install = self::livePumpKeepsInstall()
+            ? ['install_time AS planned_install_time', 'install_start AS planned_install_start', 'install_end AS planned_install_end']
+            : [];
+
+        return $this -> hasMany(OrderPumpSchedule::class, 'order_id', 'id') -> select(array_merge(['order_id', 'group_company_id',
         'schedule_date', 'order_no', 'location', 'trip', 'mix_code', 'pump', 'pump_id', 'batching_qty',
         'qc_time AS planned_qc_time', 'qc_start AS planned_qc_start', 'qc_end AS planned_qc_end',
         'travel_time AS planned_travel_time', 'travel_start AS planned_travel_start', 'travel_end AS planned_travel_end',
-        'insp_time AS planned_insp_time', 'insp_start AS planned_insp_start', 'insp_end AS planned_insp_end',
+        'insp_time AS planned_insp_time', 'insp_start AS planned_insp_start', 'insp_end AS planned_insp_end'], $install, [
         'pouring_time AS planned_pouring_time', 'pouring_start AS planned_pouring_start', 'pouring_end AS planned_pouring_end',
         'cleaning_time AS planned_cleaning_time', 'cleaning_start AS planned_cleaning_start', 'cleaning_end AS planned_cleaning_end',
         'return_time AS planned_return_time', 'return_start AS planned_return_start', 'return_end AS planned_return_end',
-        'delivery_start AS planned_delivery_start') -> orderBy("qc_start");
+        'delivery_start AS planned_delivery_start'])) -> orderBy("qc_start");
     }
 
     public function order_temp_control()

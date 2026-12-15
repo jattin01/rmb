@@ -136,7 +136,7 @@ class OrderStagesTest extends TestCase
         $this->send(['action' => 'cleaning_place', 'place' => 'garage'])->assertStatus(422);
     }
 
-    public function test_a_pump_job_has_six_stages_and_is_updated_the_same_way(): void
+    public function test_a_pump_job_has_seven_stages_with_the_installation_and_is_updated_the_same_way(): void
     {
         $pump = LiveOrderPumpSchedule::where('group_company_id', 1)->where('status', 'Active')->first();
         $order = $pump ? LiveOrder::find($pump->order_id) : null;
@@ -148,10 +148,15 @@ class OrderStagesTest extends TestCase
         $job = fn (array $json) => collect($json['jobs'])->first(fn ($j) => $j['type'] === 'pump' && $j['id'] === $pump->id);
 
         $json = $send(['action' => 'start', 'at' => ScheduleClock::now()->subMinutes(20)->format('Y-m-d H:i')])->assertOk()->json();
-        $this->assertSame(['Plant QC', 'Outbound travel', 'Site QC (inspection)', 'Pouring', 'Cleaning', 'Return'], array_column($job($json)['stages'], 'label'));
+        $this->assertSame(['Plant QC', 'Outbound travel', 'Site QC (inspection)', 'Pump installation', 'Pouring', 'Cleaning', 'Return'], array_column($job($json)['stages'], 'label'));
         $this->assertSame('qc', $job($json)['current']);
         $json = $send(['action' => 'finish', 'stage' => 'qc'])->assertOk()->json();
         $this->assertSame('travel', $job($json)['current']);
+        $send(['action' => 'finish', 'stage' => 'travel'])->assertOk();
+        $json = $send(['action' => 'finish', 'stage' => 'insp'])->assertOk()->json();
+        $this->assertSame('install', $job($json)['current'], 'the pump is installed after the site inspection');
+        $json = $send(['action' => 'finish', 'stage' => 'install'])->assertOk()->json();
+        $this->assertSame('pouring', $job($json)['current']);
     }
 
     public function test_a_user_without_access_to_the_orders_company_is_refused(): void

@@ -22,8 +22,8 @@ class TripStages
     /** The seven stages of a truck trip, in order. */
     public const STAGES = ['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
 
-    /** A pump job has no loading: six stages. */
-    public const PUMP_STAGES = ['qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
+    /** A pump job has no loading, and the pump is installed at the site before it pumps: seven stages. */
+    public const PUMP_STAGES = ['qc', 'travel', 'insp', 'install', 'pouring', 'cleaning', 'return'];
 
     /** Cleaning at the plant: pouring, return, then cleaning (the truck is not free until it is cleaned). */
     public const PLANT_CLEANING_STAGES = ['loading', 'qc', 'travel', 'insp', 'pouring', 'return', 'cleaning'];

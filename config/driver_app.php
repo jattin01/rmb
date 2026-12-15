@@ -51,7 +51,8 @@ return [
         'pump' => [
             'qc'       => ['Getting ready', 'Leave for site'],
             'travel'   => ['On the way to site', 'Arrived at site'],
-            'insp'     => ['Site inspection', 'Start pumping'],
+            'insp'     => ['Site inspection', 'Start installing'],
+            'install'  => ['Installing pump', 'Pump installed · ready'],
             'pouring'  => ['Pumping', 'Pumping done'],
             'cleaning' => ['Cleaning on site', 'Leave site'],
             'return'   => ['Returning to yard', 'Back at yard'],

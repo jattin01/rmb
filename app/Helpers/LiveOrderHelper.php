@@ -178,7 +178,7 @@ class LiveOrderHelper
     }
 
     /** The colour of every stage on the chart (the same as the planned bars). */
-    private const STAGE_COLORS = ['loading' => '#3BCAFF', 'qc' => '#DF84FF', 'travel' => '#BC00FF', 'insp' => '#00C985', 'pouring' => '#6762F1', 'cleaning' => '#252198', 'return' => '#79E7C2'];
+    private const STAGE_COLORS = ['loading' => '#3BCAFF', 'qc' => '#DF84FF', 'travel' => '#BC00FF', 'insp' => '#00C985', 'install' => '#F5C400', 'pouring' => '#6762F1', 'cleaning' => '#252198', 'return' => '#79E7C2'];
 
     /**
      * The actual bar and the status of one truck trip, from its actual stage times: every stage that has started is drawn from its actual

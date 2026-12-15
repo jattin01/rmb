@@ -252,8 +252,8 @@ class PumpStagesTest extends TestCase
         $this->assertSame(['travel'], $this->checkPump());
         $this->assertSame('insp', TripStages::current($this->job));
 
-        // Pouring done by Dispatch, cleaning, then the pump drives away.
-        foreach (['insp', 'pouring'] as $s) {
+        // Inspection, installation and pouring done by Dispatch, cleaning, then the pump drives away.
+        foreach (['insp', 'install', 'pouring'] as $s) {
             app(TripStages::class)->finish($this->job, $s, $this->now->copy()->subMinutes(30), 'admin');
             $this->job = $this->job->fresh();
         }

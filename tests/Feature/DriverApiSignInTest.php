@@ -84,7 +84,7 @@ class DriverApiSignInTest extends TestCase
         $this->assertSameShape($this->fixture('app-config'), $json);
         $this->assertTrue($json['update']['forceUpdate'] === false || $json['update']['forceUpdate'] === true);
         $this->assertSame(['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'], array_column($json['stages']['truck'], 'key'));
-        $this->assertSame(['qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'], array_column($json['stages']['pump'], 'key'));
+        $this->assertSame(['qc', 'travel', 'insp', 'install', 'pouring', 'cleaning', 'return'], array_column($json['stages']['pump'], 'key'));
         $this->assertFalse($json['podRequired'], 'the Optimizer has no signature screen');
         $this->assertFalse($json['plantConfirms']);
     }
