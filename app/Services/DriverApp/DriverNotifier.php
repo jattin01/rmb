@@ -18,7 +18,8 @@ use Illuminate\Database\Eloquent\Model;
  *   trip_assigned   a trip that has not started was given to the driver
  *   trip_changed    its time, truck or driver changed
  *   trip_cancelled  it is no longer on the schedule
- *   qc_needed       (QC technician) a trip of his company is at plant QC or at the site inspection
+ *   qc_assigned     (QC technician) Dispatch gave him an order, or took it off him (data.assigned)
+ *   qc_needed       (QC technician) a trip of an order assigned to him is at plant QC or at the site inspection
  *
  * It only reads the schedule and writes notifications, and pushes them to the phones (driver:notify, every minute): the scheduling engine and the places that
  * give trips to drivers are not touched. A trip is told again only when what the driver needs to know about it changes.
@@ -56,6 +57,14 @@ class DriverNotifier
         return $written + $this->cancelled($today) + $this->qcNeeded();
     }
 
+    /** The technician is told that an order was given to him, or taken off him. */
+    public function qcAssignment(int $driverId, \App\Models\LiveOrder $order, bool $assigned): void
+    {
+        $what = 'Order ' . $order->order_no . ($order->site ? ' · ' . $order->site : '') . ($order->customer ? ' · ' . $order->customer : '');
+        $this->write($driverId, 'order', (int) $order->id, 'qc_assigned', $assigned ? 'New order assigned' : 'Order taken off you',
+            $assigned ? $what : $what . ' is no longer yours.', ['assigned' => $assigned, 'orderId' => (int) $order->id]);
+    }
+
     /**
      * The QC technicians of a company are told once for each trip and stage: a trip that reached plant QC or the site inspection,
      * and a pump job about to start (its plant QC is the technician's).
@@ -77,6 +86,7 @@ class DriverNotifier
                             ? $q2->whereNull($first)->whereDate('schedule_date', $today)->where('planned_qc_start', '<=', $soon)
                                 ->where(fn ($q3) => $q3->whereNull('driver_response')->orWhere('driver_response', '!=', 'declined'))
                             : $q2->whereRaw('1 = 0')))->get();
+                $owners = \App\Models\LiveOrder::whereIn('id', $trips->pluck('order_id')->unique())->pluck('qc_technician_id', 'id');
                 foreach ($trips as $trip) {
                     $stage = DriverTrips::currentStage($trip);
                     $due = $stage === DriverTrips::NOT_STARTED ? DriverTrips::firstStage($type) : $stage;
@@ -85,6 +95,10 @@ class DriverNotifier
                     }
                     $sig = $type . ':' . $trip->getKey() . ':' . $due;
                     foreach ($group as $technician) {
+                        // Only the technician the order was given to is told (all of them when assignment is switched off).
+                        if (config('driver_app.qc.only_assigned', true) && (int) ($owners[$trip->order_id] ?? 0) !== (int) $technician->id) {
+                            continue;
+                        }
                         $told = DriverNotification::where('driver_id', $technician->id)->where('trip_type', $type)->where('trip_id', $trip->getKey())
                             ->where('category', 'qc_needed')->get()->contains(fn ($n) => ($n->data['sig'] ?? null) === $sig);
                         if ($told) {

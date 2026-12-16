@@ -70,6 +70,13 @@ return [
     // QC technician: the readings asked at the site inspection of a truck trip (slump and temperature are required, cubes and remarks optional).
     'qc' => [
         'required_at' => 'insp',
+        // A truck trip of an order that has a QC technician: the driver does not close these stages, the technician does
+        // (plant QC and the site inspection). An order with no technician: the driver closes every stage as before.
+        'driver_waits_stages' => array_values(array_filter(array_map('trim', explode(',', (string) env('DRIVER_APP_QC_DRIVER_WAITS_STAGES', 'qc,insp'))))),
+        // The technician sees only the orders Dispatch assigned to him. false: he sees every order of his company's day.
+        'only_assigned' => (bool) env('DRIVER_APP_QC_ONLY_ASSIGNED', true),
+        // The roles that may assign a technician to an order (a comma separated list in DRIVER_APP_QC_ASSIGN_ROLES).
+        'assign_roles' => array_values(array_filter(array_map('trim', explode(',', (string) env('DRIVER_APP_QC_ASSIGN_ROLES', 'Manager,Head,Group Admin'))))),
         // The technician is told of a pump job this many minutes before its planned plant QC.
         'notify_before_minutes' => 30,
         'slump_max_mm' => 300,

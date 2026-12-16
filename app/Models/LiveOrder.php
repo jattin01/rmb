@@ -12,6 +12,7 @@ class LiveOrder extends Model
     use HasFactory;
 
     protected $fillable = [
+        'qc_technician_id',
         'group_company_id',
         'order_no',
         'og_order_id',

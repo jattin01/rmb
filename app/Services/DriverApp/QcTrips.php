@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * The trips as the QC technician sees them.
  *
  * The technician is a separate login (drivers.user_role = qc_technician), not a driver and not a pump operator. He has no truck or pump:
- * he works on the trips of his company, truck and pump jobs together, and records only what config('driver_app.role_stages')
+ * he works on the trips of the orders Dispatch assigned to him (QcAssignment), truck and pump jobs together, and records only what config('driver_app.role_stages')
  * gives him (plant QC and site inspection). At the inspection he records the slump (mm), the concrete temperature (C), the
  * cubes taken (optional) and remarks (optional); they are kept per trip and stage and shown on the trip.
  *
@@ -28,7 +28,9 @@ class QcTrips
     public function query(Driver $driver, string $type): Builder
     {
         return DriverTrips::modelFor($type)::query()->where('status', 'Active')
-            ->when($driver->group_company_id, fn ($q) => $q->where('group_company_id', $driver->group_company_id));
+            ->when($driver->group_company_id, fn ($q) => $q->where('group_company_id', $driver->group_company_id))
+            // Dispatch gives an order to a technician: he sees that order only.
+            ->when(config('driver_app.qc.only_assigned', true), fn ($q) => $q->whereIn('order_id', \App\Models\LiveOrder::where('qc_technician_id', $driver->id)->select('id')));
     }
 
     public function find(Driver $driver, string $type, int $id): ?Model

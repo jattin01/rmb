@@ -77,6 +77,9 @@ class DriverApiRolesTest extends TestCase
         $job->forceFill($jobCols)->save();
         $this->job = $job->fresh();
 
+        // Dispatch gave both orders to the technician: he sees only the orders assigned to him.
+        \App\Models\LiveOrder::whereIn('id', [$trip->order_id, $job->order_id])->update(['qc_technician_id' => $this->tech->id]);
+
         $this->techAuth = $this->auth($this->tech);
         $this->pumpAuth = $this->auth($this->dco);
     }
@@ -208,5 +211,105 @@ class DriverApiRolesTest extends TestCase
         $this->assertEquals(31, $insp['readings']['temperatureC']);
         $this->assertSame(4, $insp['readings']['cubes']);
         $this->assertNull(collect($job['stages'])->firstWhere('key', 'qc')['readings'], 'a stage with no reading says so');
+    }
+
+    public function test_the_technician_sees_only_the_orders_assigned_to_him(): void
+    {
+        \App\Models\LiveOrder::whereKey($this->trip->order_id)->update(['qc_technician_id' => null]);
+
+        $list = $this->getJson('/api/driver/v1/qc/trips?filter=today', $this->techAuth)->assertOk()->json('trips');
+        $this->assertNull(collect($list)->first(fn ($t) => $t['type'] === 'truck' && $t['id'] === $this->trip->id), 'an order nobody gave him is not on his list');
+        $this->getJson($this->qcUrl('truck', $this->trip->id), $this->techAuth)->assertStatus(404)->assertJsonPath('code', 'TRIP_NOT_FOUND');
+        $this->postJson($this->qcUrl('truck', $this->trip->id, 'stage'), ['stage' => 'insp', 'slumpMm' => 90, 'temperatureC' => 25], $this->techAuth)->assertStatus(404);
+
+        // With assignment switched off every order of the company is his.
+        config(['driver_app.qc.only_assigned' => false]);
+        $this->app['auth']->forgetGuards();
+        $list = $this->getJson('/api/driver/v1/qc/trips?filter=today', $this->techAuth)->assertOk()->json('trips');
+        $this->assertNotNull(collect($list)->first(fn ($t) => $t['type'] === 'truck' && $t['id'] === $this->trip->id));
+    }
+
+    public function test_assigning_an_order_tells_the_technician_and_refuses_anyone_else(): void
+    {
+        $order = \App\Models\LiveOrder::find($this->trip->order_id);
+        $order->forceFill(['qc_technician_id' => null])->save();
+        $service = app(\App\Services\DriverApp\QcAssignment::class);
+        $notes = fn () => \App\Models\DriverNotification::where('driver_id', $this->tech->id)->where('category', 'qc_assigned')->where('trip_id', $order->id);
+
+        $this->assertNull($service->assign($order, $this->tech->id));
+        $this->assertSame($this->tech->id, (int) $order->fresh()->qc_technician_id);
+        $this->assertSame(1, $notes()->count());
+        $this->assertSame('New order assigned', $notes()->first()->title);
+
+        $this->assertNull($service->assign($order->fresh(), $this->tech->id), 'the same technician again changes nothing');
+        $this->assertSame(1, $notes()->count());
+
+        // A driver who is not a technician cannot be chosen.
+        $this->assertNotNull($service->assign($order->fresh(), $this->dco->id));
+        $this->assertSame($this->tech->id, (int) $order->fresh()->qc_technician_id);
+
+        // Taking the order off him tells him too.
+        $this->assertNull($service->assign($order->fresh(), null));
+        $this->assertNull($order->fresh()->qc_technician_id);
+        $this->assertSame('Order taken off you', $notes()->latest('id')->first()->title);
+    }
+
+    public function test_who_may_assign_a_technician_is_a_setting(): void
+    {
+        $manager = new \App\Models\User();
+        $manager->setRelation('role', (new \App\Models\Role())->forceFill(['name' => 'Manager']));
+        $customer = new \App\Models\User();
+        $customer->setRelation('role', (new \App\Models\Role())->forceFill(['name' => 'Customer']));
+
+        $this->assertTrue(\App\Services\DriverApp\QcAssignment::canAssign($manager));
+        $this->assertFalse(\App\Services\DriverApp\QcAssignment::canAssign($customer));
+
+        config(['driver_app.qc.assign_roles' => ['Customer']]);
+        $this->assertTrue(\App\Services\DriverApp\QcAssignment::canAssign($customer));
+        $this->assertFalse(\App\Services\DriverApp\QcAssignment::canAssign($manager));
+    }
+
+    public function test_the_order_stages_say_who_the_technician_is_and_who_can_be_chosen(): void
+    {
+        $order = \App\Models\LiveOrder::find($this->trip->order_id);
+        $qc = app(\App\Services\Stages\OrderStages::class)->forOrder($order)['qc'];
+
+        $this->assertSame($this->tech->id, $qc['technicianId']);
+        $this->assertSame(trim($this->tech->name), $qc['technicianName']);
+        $this->assertContains($this->tech->id, array_column($qc['technicians'], 'id'));
+        $this->assertNotContains($this->dco->id, array_column($qc['technicians'], 'id'), 'only QC technicians can be chosen');
+    }
+
+    public function test_a_truck_driver_waits_for_the_technician_of_his_order_and_not_otherwise(): void
+    {
+        // The second driver drives the truck trip (the trip is at its site inspection).
+        $this->dco->forceFill(['user_role' => 'driver'])->save();
+        $mixer = \App\Models\TransitMixer::where('status', 'Active')->first();
+        $this->trip->forceFill(['driver_id' => $this->dco->id, 'transit_mixer_id' => $mixer->id])->save();
+        $url = '/api/driver/v1/trips/' . $this->trip->id;
+
+        // The order has a technician: the inspection is his, the driver has no button.
+        $trip = $this->getJson($url, $this->pumpAuth)->assertOk()->json('trip');
+        $this->assertSame('none', $trip['nextAction']['kind']);
+        $this->assertSame('qc_technician', $trip['nextAction']['waitingFor']);
+        $this->assertFalse(collect($trip['stages'])->firstWhere('key', 'insp')['ownedByMe']);
+        $this->assertTrue(collect($trip['stages'])->firstWhere('key', 'pouring')['ownedByMe'], 'the other stages stay his');
+        $this->postJson($url . '/stage', ['stage' => 'insp'], $this->pumpAuth)->assertStatus(403)->assertJsonPath('code', 'STAGE_NOT_YOURS');
+
+        // The technician closes it, and the driver goes on.
+        $this->app['auth']->forgetGuards();
+        $this->postJson($this->qcUrl('truck', $this->trip->id, 'stage'), ['stage' => 'insp', 'slumpMm' => 100, 'temperatureC' => 27], $this->techAuth)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $after = $this->getJson($url, $this->pumpAuth)->assertOk()->json('trip');
+        $this->assertSame('finish_stage', $after['nextAction']['kind']);
+        $this->assertSame('pouring', $after['nextAction']['stage']);
+
+        // An order with no technician: the driver closes every stage as before.
+        \App\Models\LiveOrderSchedule::whereKey($this->trip->id)->update(['actual_insp_end' => null, 'actual_insp_time' => null, 'actual_pouring_start' => null]);
+        \App\Models\LiveOrder::whereKey($this->trip->order_id)->update(['qc_technician_id' => null]);
+        $this->app['auth']->forgetGuards();
+        $free = $this->getJson($url, $this->pumpAuth)->assertOk()->json('trip');
+        $this->assertSame('finish_stage', $free['nextAction']['kind']);
+        $this->assertSame('insp', $free['nextAction']['stage']);
     }
 }

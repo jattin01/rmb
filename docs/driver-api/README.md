@@ -74,6 +74,7 @@ POST location              {"points": [{"latitude", "longitude", "speed" (m/s), 
 | `qc_technician` | the quality team: plant QC and site inspection | `qc`, `insp` (see below) |
 
 - `me` and `auth/verify-otp` give `role` and `stages` (`null` = every stage). Admin sets the role of a driver (Drivers -> Role) and the operator of a pump (Pumps -> Operator Name).
+- **Truck trip with a QC technician:** when the order has a technician assigned (Dispatch), the driver does **not** close plant `qc` or the site inspection `insp`: the technician does (`ownedByMe` is `false`, `nextAction.waitingFor` = `qc_technician`, a tap answers `403 STAGE_NOT_YOURS`). The other stages stay the driver's. An order with **no technician**: the driver closes every stage as before, so a trip never waits for a technician nobody sent. Which stages wait is `DRIVER_APP_QC_DRIVER_WAITS_STAGES` (default `qc,insp`; `insp` only keeps plant QC with the driver). Dispatch can record any stage.
 - A stage another login records has **no button**: `nextAction.kind` is `none`, `nextAction.label` says "Waiting for the QC technician" and `nextAction.waitingFor` is the role (`qc_technician`, `dco`, `dispatch`). Each stage also has `ownedByMe`. A tap on it answers `403 STAGE_NOT_YOURS`. Dispatch can record any stage.
 - The operator of a pump is told of its jobs (push and notification list).
 
@@ -81,10 +82,11 @@ POST location              {"points": [{"latitude", "longitude", "speed" (m/s), 
 
 A separate login (not a driver, not a pump operator). He has no truck or pump (`nextStep` = `qc_home`); he works on the trips of his company, truck and pump jobs together. A truck trip and a pump job have their own ids, so the paths carry the kind (`truck` or `pump`).
 
-1. `GET qc/trips?filter=needs_me|today|upcoming|done` - the trips of today; the ones waiting for him first (`needsMe`).
+0. **Assignment:** Dispatch (a role that may, set in `DRIVER_APP_QC_ASSIGN_ROLES`, default Manager, Head, Group Admin) picks the technician of each order in the order's Stages box (live order popup). The technician sees **only the orders assigned to him** and gets a `qc_assigned` notification (push too) when an order is given to him or taken off him (`data.assigned`). `DRIVER_APP_QC_ONLY_ASSIGNED=false` shows him every order of his company instead.
+1. `GET qc/trips?filter=needs_me|today|upcoming|done` - the trips of today of his orders; the ones waiting for him first (`needsMe`).
 2. `GET qc/trips/{type}/{id}` - order, truck number, **DN number** (`null`: the Optimizer has none until the ERP link), grade / mix code, quantity, site and customer (shown from the start), the stages and the `qc` block (`canAct`, `requiredReadings`).
 3. `POST qc/trips/pump/{id}/start` - starts the plant QC of a pump job (a truck trip starts with loading, the driver's).
-4. `POST qc/trips/{type}/{id}/stage` `{stage: "qc"|"insp", slumpMm?, temperatureC?, cubes?, remarks?, at?}` - finishes plant QC or the site inspection. At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are **required**, `cubes` (whole number) and `remarks` are optional; a missing or wrong value answers `422 VALIDATION_ERROR` with `fields` and the trip stays as it was. The same tap again (a retry) answers `alreadyDone: true` and adds no second reading. The readings are shown on the stage (`stages[].readings`). Dispatch sees them on the stages of the order (order tracking), and the technician gets a `qc_needed` notification (and push) once for each trip that reaches plant QC or the site inspection.
+4. `POST qc/trips/{type}/{id}/stage` `{stage: "qc"|"insp", slumpMm?, temperatureC?, cubes?, remarks?, at?}` - finishes plant QC or the site inspection. At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are **required**, `cubes` (whole number) and `remarks` are optional; a missing or wrong value answers `422 VALIDATION_ERROR` with `fields` and the trip stays as it was. The same tap again (a retry) answers `alreadyDone: true` and adds no second reading. The readings are shown on the stage (`stages[].readings`). Dispatch sees them on the stages of the order (order tracking), and the technician gets a `qc_needed` notification (and push) once for each trip of his orders that reaches plant QC or the site inspection.
 
 ## 5. All endpoints
 

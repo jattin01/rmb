@@ -38,9 +38,9 @@ needs the Optimizer's address as its base URL.
 
 **Logins** (`GET /me` -> `role`, and `stages` = what the login may record; `null` = every stage)
 - `driver` (truck) and `operator` (pump; the operator is the DCO, driver cum operator): every stage of their trips.
-- `qc_technician`: plant `qc` and site `insp` of every trip of the company, with slump, temperature, cubes and remarks (`/qc/trips`).
+- `qc_technician`: plant `qc` and site `insp` of every trip of the orders Dispatch assigned to him, with slump, temperature, cubes and remarks (`/qc/trips`).
   He has no truck or pump of his own (`nextStep` = `qc_home`).
-A stage another login records has no button: `nextAction.kind` is `none`, `nextAction.waitingFor` names the login, and a tap answers
+On a **truck** trip of an order that has a QC technician, the driver does not close plant `qc` or the site inspection `insp`: the technician does (an order with no technician: the driver closes every stage as before). A stage another login records has no button: `nextAction.kind` is `none`, `nextAction.waitingFor` names the login, and a tap answers
 `403 STAGE_NOT_YOURS`. Dispatch can record any stage.
 
 **Not used by the Optimizer** (answered with an empty result so no screen breaks): cash on delivery, delivery note
@@ -67,7 +67,7 @@ def qc_paths():
     return {
         '/qc/trips': {'get': {
             'operationId': 'get_qc_trips', 'summary': "Today's trips of the company (QC technician)", 'tags': ['QC technician'],
-            'description': "Truck trips and pump jobs of the technician's company for today, and trips still running. The ones waiting for him come first (`needsMe`).",
+            'description': "Truck trips and pump jobs of the orders Dispatch assigned to this technician, for today, and trips still running. The ones waiting for him come first (`needsMe`). An order is given to him (or taken off him) by Dispatch: he gets a `qc_assigned` notification.",
             'parameters': [{'name': 'filter', 'in': 'query', 'schema': {'type': 'string', 'enum': ['needs_me', 'today', 'upcoming', 'done'], 'default': 'needs_me'}}],
             'responses': {'200': {'description': 'OK', 'content': {'application/json': {'schema': {'type': 'object', 'properties': {
                 'filter': {'type': 'string'}, 'counts': {'type': 'object'},

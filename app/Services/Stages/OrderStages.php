@@ -34,7 +34,14 @@ class OrderStages
             $jobs[] = $this->describe($job);
         }
 
-        return ['order' => ['id' => (int) $order->id, 'orderNo' => $order->order_no], 'serverTime' => ScheduleClock::now()->format('Y-m-d H:i:s'), 'jobs' => $jobs];
+        $technicians = \App\Services\DriverApp\QcAssignment::technicians($order);
+        $assigned = collect($technicians)->firstWhere('id', (int) $order->qc_technician_id);
+
+        return ['order' => ['id' => (int) $order->id, 'orderNo' => $order->order_no],
+            // The QC technician of the order: who it is, whether the customer asked for one, and who can be chosen.
+            'qc' => ['required' => (bool) $order->is_technician_required, 'technicianId' => $order->qc_technician_id ? (int) $order->qc_technician_id : null,
+                'technicianName' => $assigned['name'] ?? ($order->qc_technician_id ? \App\Models\Driver::whereKey($order->qc_technician_id)->value('name') : null), 'technicians' => $technicians],
+            'serverTime' => ScheduleClock::now()->format('Y-m-d H:i:s'), 'jobs' => $jobs];
     }
 
     /**

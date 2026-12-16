@@ -207,7 +207,24 @@ class LiveOrderController extends Controller
         $order = LiveOrder::findOrFail((int) $orderId);
         abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
 
-        return response()->json(app(\App\Services\Stages\OrderStages::class)->forOrder($order));
+        return response()->json(app(\App\Services\Stages\OrderStages::class)->forOrder($order) + ['canAssignQc' => \App\Services\DriverApp\QcAssignment::canAssign(auth()->user())]);
+    }
+
+    /** Dispatch gives the order to a QC technician (or takes it off him). Only the roles of driver_app.qc.assign_roles may. */
+    public function qcTechnician(Request $request, string $orderId)
+    {
+        $order = LiveOrder::findOrFail((int) $orderId);
+        abort_unless(auth()->user()->access_rights->contains('group_company_id', $order->group_company_id), 403);
+        if (! \App\Services\DriverApp\QcAssignment::canAssign(auth()->user())) {
+            return response()->json(['message' => 'Your role cannot assign a QC technician.'], 403);
+        }
+        $data = $request->validate(['technician_id' => ['nullable', 'integer']]);
+        $error = app(\App\Services\DriverApp\QcAssignment::class)->assign($order, $data['technician_id'] ?? null);
+        if ($error) {
+            return response()->json(['message' => $error], 422);
+        }
+
+        return response()->json(app(\App\Services\Stages\OrderStages::class)->forOrder($order->fresh()) + ['canAssignQc' => true]);
     }
 
     /** Dispatch starts a trip, finishes its current stage or corrects the times of a stage. Only actual times change. */

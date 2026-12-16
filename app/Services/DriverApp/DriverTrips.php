@@ -110,11 +110,22 @@ class DriverTrips
         return config('driver_app.role_stages.' . self::role($driver));
     }
 
-    public static function owns(Driver $driver, string $stage): bool
+    /**
+     * Whether the login records this stage. Pass the trip to apply the QC technician of its order: a truck driver does not close
+     * plant QC or the site inspection of an order that has a technician (driver_app.qc.driver_waits_stages).
+     */
+    public static function owns(Driver $driver, string $stage, ?Model $trip = null): bool
     {
         $owned = self::ownedStages($driver);
+        if ($owned !== null) {
+            return in_array($stage, $owned, true);
+        }
+        if ($trip && self::typeOf($trip) === self::TRUCK && in_array($stage, (array) config('driver_app.qc.driver_waits_stages', []), true)
+            && $trip->order?->qc_technician_id) {
+            return false;
+        }
 
-        return $owned === null || in_array($stage, $owned, true);
+        return true;
     }
 
     /** Who records a stage, for "Waiting for ...": the first other login that owns it, else Dispatch. */
@@ -272,7 +283,7 @@ class DriverTrips
                 'actualStart'    => $this->time($actualStart),
                 'actualEnd'      => $this->time($actualEnd),
                 'confirmedBy'    => $actualEnd ? ($sources[$key] ?? 'driver') : null,
-                'ownedByMe'      => self::owns($driver, $key),
+                'ownedByMe'      => self::owns($driver, $key, $trip),
                 'readings'       => isset($readings[$key]) ? self::readingPayload($readings[$key]) : null,
             ];
         }
@@ -366,7 +377,7 @@ class DriverTrips
         $waitingFor = null;
         if ($driver && $enabled) {
             $due = $a['stage'] ?? $stage;
-            if (! self::owns($driver, $due)) {
+            if (! self::owns($driver, $due, $trip)) {
                 $waitingFor = self::whoOwns($due, $driver);
                 $a = ['kind' => 'none', 'label' => 'Waiting for ' . (config('driver_app.role_labels.' . $waitingFor) ?? 'Dispatch'), 'stage' => $due];
                 $enabled = false;
@@ -439,7 +450,7 @@ class DriverTrips
             throw new DriverAppException('TRIP_DECLINED', 'You declined this trip.', 409);
         }
         $this->assertOnVehicle($driver, $trip);
-        $this->assertOwns($driver, self::firstStage(self::typeOf($trip)));
+        $this->assertOwns($driver, self::firstStage(self::typeOf($trip)), $trip);
         if ($running = $this->activeTrip($driver, (int) $trip->getKey())) {
             throw new DriverAppException('ANOTHER_TRIP_ACTIVE',
                 'Finish ' . strtolower(self::tripName($running)) . ' of order ' . $running->order_no . ' first.', 409, ['activeTripId' => $running->getKey()]);
@@ -470,7 +481,7 @@ class DriverTrips
             throw new DriverAppException('VALIDATION_ERROR', 'Unknown stage.', 422, ['stage' => 'Unknown stage. Allowed: ' . implode(', ', $stages) . '.']);
         }
         $this->assertOnVehicle($driver, $trip);
-        $this->assertOwns($driver, $stage);
+        $this->assertOwns($driver, $stage, $trip);
 
         $current = self::currentStage($trip);
         if ($trip->{'actual_' . $stage . '_end'} !== null) {
@@ -504,9 +515,9 @@ class DriverTrips
     }
 
     /** @throws DriverAppException */
-    public function assertOwns(Driver $driver, string $stage): void
+    public function assertOwns(Driver $driver, string $stage, ?Model $trip = null): void
     {
-        if (! self::owns($driver, $stage)) {
+        if (! self::owns($driver, $stage, $trip)) {
             $who = config('driver_app.role_labels.' . self::whoOwns($stage, $driver)) ?? 'Dispatch';
             throw new DriverAppException('STAGE_NOT_YOURS', 'This step is recorded by ' . $who . '.', 403, ['stage' => $stage]);
         }

@@ -45,6 +45,7 @@
                     <p style="font-size: 16px; font-weight: 600; margin: 0 0 .25rem;">Stages (Dispatch)</p>
                     <p style="font-size: 12.5px; color: #8a8a8a; margin: 0 0 1rem;">Start a trip, finish its current stage, or correct the times of a stage. Times are the company clock. GPS changes stages by itself when it is switched on; the first update of a stage stays. Planned times are never changed here.</p>
                     <div id="orderStagesError" class="alert alert-danger" style="display: none;"></div>
+                    <div id="orderQcBox" class="d-flex align-items-center" style="gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap; display: none;"></div>
                     <div class="d-flex align-items-center" style="gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap;">
                         <select id="orderStagesJob" class="form-control" style="max-width: 320px;" onchange="renderOrderStages()"></select>
                         <span id="orderStagesStart"></span>
@@ -749,6 +750,39 @@
     var orderStagesUrl = "{{ route('web.liveOrder.stages', $orderDetail->id) }}";
     var orderStagesData = null;
     var OS_SOURCES = {gps: 'GPS', admin: 'Dispatch', auto: 'Auto', driver: 'Driver'};
+    var orderQcUrl = "{{ route('web.liveOrder.qcTechnician', $orderDetail->id) }}";
+
+    // The QC technician of the order (shown when the customer asked for one, or one is assigned).
+    function renderOrderQc() {
+        var box = document.getElementById('orderQcBox');
+        var qc = orderStagesData && orderStagesData.qc;
+        if (!qc || (!qc.required && !qc.technicianId)) { box.style.display = 'none'; return; }
+        box.style.display = 'flex';
+        var options = '<option value="">Not assigned</option>' + qc.technicians.map(function (t) {
+            return '<option value="' + t.id + '"' + (t.id === qc.technicianId ? ' selected' : '') + '>' + otEscape(t.name) + '</option>';
+        }).join('');
+        if (!orderStagesData.canAssignQc) {
+            box.innerHTML = '<strong>QC technician:</strong> ' + (qc.technicianName ? otEscape(qc.technicianName) : '<span class="text-muted">not assigned yet</span>');
+            return;
+        }
+        box.innerHTML = '<strong>QC technician:</strong> <select id="orderQcSelect" class="form-control d-inline-block" style="width: auto;">' + options + '</select> '
+            + '<button class="btn btn-success btn-sm" onclick="saveOrderQc()">Save</button>'
+            + (qc.technicians.length ? '' : ' <span class="text-muted small">No QC technician is set up for this company (Resources > Drivers, role QC technician).</span>');
+    }
+
+    function saveOrderQc() {
+        var value = document.getElementById('orderQcSelect').value;
+        fetch(orderQcUrl, {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': '{{ csrf_token() }}'},
+            body: JSON.stringify({technician_id: value ? parseInt(value, 10) : null})})
+            .then(function (response) { return response.json().then(function (data) { return {ok: response.ok, data: data}; }); })
+            .then(function (result) {
+                if (!result.ok) { osShow(result.data.message || 'This could not be saved.'); return; }
+                osShow('');
+                orderStagesData = result.data;
+                renderOrderQc();
+            })
+            .catch(function () { osShow('This could not be saved.'); });
+    }
 
     function osNow() {
         return orderStagesData ? orderStagesData.serverTime.slice(0, 16).replace(' ', 'T') : '';
@@ -774,6 +808,7 @@
 
     function renderOrderStages() {
         if (!orderStagesData) { return; }
+        renderOrderQc();
         var select = document.getElementById('orderStagesJob');
         var wanted = select.value;
         if (!select.options.length) {
