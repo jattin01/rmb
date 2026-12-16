@@ -75,7 +75,7 @@ class CustomerOrders
 
         $rows = $orders->map(fn (LiveOrder $o) => [$o, $this->state($o, $trips->get($o->id, collect()))])
             ->filter(fn ($row) => match ($tab) {
-                'active'    => in_array($row[1], [self::SCHEDULED, self::DELIVERING], true),
+                'active'    => $this->isActive($row[0], $row[1], $today),
                 'completed' => $row[1] === self::COMPLETED,
                 'cancelled' => $row[1] === self::CANCELLED,
                 default     => true,
@@ -90,14 +90,22 @@ class CustomerOrders
     public function active(Customer $customer): array
     {
         $today = self::today($customer);
-        $orders = $this->query($customer)->where(fn ($q) => $q->whereDate('delivery_date', $today)->orWhereDate('delivery_date', '>=', $today))
+        // From yesterday (a delivery that started last night is still on its way) to a week ahead.
+        $orders = $this->query($customer)->whereDate('delivery_date', '>=', Carbon::parse($today)->subDay()->toDateString())
             ->whereDate('delivery_date', '<=', Carbon::parse($today)->addDays(7)->toDateString())->orderBy('delivery_date')->limit(50)->get();
         $trips = $this->tripsOf($orders);
 
         return $orders->map(fn (LiveOrder $o) => [$o, $this->state($o, $trips->get($o->id, collect()))])
-            ->filter(fn ($row) => in_array($row[1], [self::SCHEDULED, self::DELIVERING], true))
+            ->filter(fn ($row) => $this->isActive($row[0], $row[1], $today))
             ->sortBy(fn ($row) => $row[1] === self::DELIVERING ? 0 : 1)->values()
             ->map(fn ($row) => $this->card($row[0], $row[1], $trips->get($row[0]->id, collect())))->all();
+    }
+
+    /** Delivering: any day. Scheduled: today or later (an order of a past day that never started is not "active"). */
+    private function isActive(LiveOrder $order, string $state, string $today): bool
+    {
+        return $state === self::DELIVERING
+            || ($state === self::SCHEDULED && (! $order->delivery_date || Carbon::parse($order->delivery_date)->toDateString() >= $today));
     }
 
     /** @return Collection<int, Collection<int, LiveOrderSchedule>> the active truck trips by order id */

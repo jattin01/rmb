@@ -24,9 +24,19 @@ It does **not** place orders (orders go through RMB's ERP), has no sign-up, no p
 2. **Firebase:** its own project and app ID (push only). The key is set on the server (`FIREBASE_CUSTOMER_CREDENTIALS`); nothing is sent until it is.
 3. **Theme** (RMB Optimizer).
 4. **Sign-in = mobile number + 6-digit code.** `POST auth/sign-in` -> `POST auth/sign-in/verify-otp`. No passcode, no sign-up, no guest, no KYC. A number that is not a customer of RMB answers `404 CUSTOMER_NOT_FOUND` ("This number is not registered with RMB").
-5. **Hide these Cash screens:** sign-up, passcode, guest, KYC and documents, payments, wallet, invoices, receipts, support, chat, new order, projects, locations, catalogue. The Optimizer has no such endpoints.
+5. **Hide the Cash screens listed below** (the Optimizer has no endpoint for them).
 6. `access.canSubmitOrders`, `canCreateDraftOrders` and `canMakePayments` are `false`: use them to hide ordering.
 7. **Words:** show `label`, `statusLabel` and the stage names from `GET app/config` as they are. They come from the server.
+
+### Cash screens to hide
+
+- **Account:** sign-up, passcode (forgot / reset), guest mode, KYC, documents, account deletion, company information.
+- **Money:** payments, payment methods, wallet and top-up, invoices, receipts, price breakdown.
+- **Order placing:** new order, projects, locations and service area, catalogue (mix codes, pump types and sizes, structure types, temperature, approved services), delivery time windows, site access files.
+- **Reviews and chat:** rate the delivery (rating), order chat and Firebase chat, support tickets.
+- **Cash order proposal steps:** "Confirmation needed", schedule proposal (approve, deny, new time), operations agreement, scheduled-delivery screen, delivery signatures (proof of delivery).
+
+What stays is in the next section.
 
 ## 3. Screens and the calls behind them
 

@@ -199,6 +199,8 @@ class CustomerApiTest extends TestCase
 
     public function test_the_tabs_follow_the_state_of_the_order(): void
     {
+        // An order of today (an order of a past day that never started is not active).
+        LiveOrder::whereKey($this->order->id)->update(['delivery_date' => ScheduleClock::now()->format('Y-m-d H:i:s')]);
         $active = $this->getJson($this->url('orders?status=active&pageSize=50'), $this->headers())->assertOk()->json('items');
         $this->assertContains((string) $this->order->id, array_column($active, 'orderId'), 'a scheduled order is active');
 
@@ -207,6 +209,16 @@ class CustomerApiTest extends TestCase
         $this->assertSame('delivering', $card['status']);
 
         $this->getJson($this->url('orders?status=bogus'), $this->headers())->assertStatus(422);
+    }
+
+    public function test_an_old_order_that_never_started_is_not_active(): void
+    {
+        LiveOrder::whereKey($this->order->id)->update(['delivery_date' => ScheduleClock::now()->subDays(5)->format('Y-m-d H:i:s')]);
+        $ids = fn (string $tab) => array_column($this->getJson($this->url('orders?status=' . $tab . '&pageSize=50'), $this->headers())->json('items'), 'orderId');
+
+        $this->assertNotContains((string) $this->order->id, $ids('active'));
+        $this->assertContains((string) $this->order->id, $ids('all'), 'it is still in his history');
+        $this->assertNotContains((string) $this->order->id, array_column($this->getJson($this->url('home'), $this->headers())->json('activeOrders'), 'orderId'));
     }
 
     // ------------------------------------------------------------------ tracking
