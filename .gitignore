@@ -9,3 +9,6 @@ antfast-*-firebase-adminsdk-*.json
 !public/api/driver/swagger/openapi.json
 !openapi/driver-paths.json
 !tests/fixtures/driver-api/*.json
+
+# The customer app API: its Swagger spec (no secrets in it).
+!public/api/customer/swagger/openapi.json

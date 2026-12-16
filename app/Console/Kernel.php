@@ -21,6 +21,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('forecast:notify')->everyMinute()->withoutOverlapping();
         // The driver app: new, changed and cancelled trips in the notification list of each driver.
         $schedule->command('driver:notify')->everyMinute()->withoutOverlapping();
+        $schedule->command('customer:notify')->everyMinute()->withoutOverlapping();
         // Stages nobody updated move on by themselves, for the companies that chose it (Settings > GPS (Wialon)).
         if (config('wialon.auto_stages_enabled')) {
             $schedule->command('wialon:forward')->everyThirtySeconds()->withoutOverlapping();

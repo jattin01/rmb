@@ -43,6 +43,11 @@ Artisan::command('driver:notify', function () {
     $this->info($written . ' driver notification(s) written.');
 })->purpose('Tell the drivers and pump operators in the driver app about the trips given, changed or taken away');
 
+Artisan::command('customer:notify', function () {
+    $written = app(\App\Services\CustomerApp\CustomerNotifier::class)->run();
+    $this->info($written . ' customer notification(s) written.');
+})->purpose('Tell the customers in the customer app about their orders: scheduled, truck on the way, arrived, pouring, delayed, delivered');
+
 Artisan::command('forecast:notify', function () {
     $notifier = app(\App\Services\Stages\ForecastNotifier::class);
     $told = 0;

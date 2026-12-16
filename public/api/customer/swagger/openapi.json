@@ -1,0 +1,1918 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "RMB Optimizer -- Customer API (v1)",
+    "version": "1.0.0",
+    "description": "The customer app API of the **RMB Optimizer**: what a customer of RMB sees about his orders.\n\nIt has the same paths and fields as the AntFast Cash customer app for what the two have in common (sign-in, `me`, `home`,\n`orders`, `orders/{id}`, `tracking`, `operations`, `quality-check`, `notifications`, `devices`), so the app can be built on the\nsame screens. It is a separate system with its own server, users, tokens and Firebase project.\n\n**What the customer gets**\n- Sign-in with the **mobile number saved on his customer record** (a code is sent to it). There is no sign-up, no password\n  and no payment: customers come from RMB's ERP and orders are placed through RMB, not in the app (`access.canSubmitOrders`\n  is `false`).\n- His **own orders only** (another customer's order answers `404 ORDER_NOT_FOUND`).\n- Each truck's **stage** (loading, quality check, on the way, site inspection, pouring, cleaning, return) with its times, the\n  **forecast** (on time or late, and when it should finish), the **truck on the map** while it is on its trip, and its\n  **arrival time** at the site.\n- The **quality check**: slump, temperature, cubes and remarks recorded by the QC technician.\n- **Notifications** and push: order scheduled, time changed, truck on the way, truck at the site, pouring started, running late,\n  delivered.\n\n**What the customer never gets:** the driver's name or phone (only the truck's number), another customer's order, a truck's\nposition outside its trip.\n\nThe words of the stages and of the order states come from `GET /app/config` and from the answers (`label`, `statusLabel`):\nshow them as they are. All times are `YYYY-MM-DDTHH:mm:ss` in the schedule timezone (Asia/Dubai). Errors are\n`{ \"code\": \"...\", \"message\": \"...\" }`; a validation error also has `fields`. Branch on `code`.\n\n> The sign-in code is not sent by SMS yet: outside production it is always `123456`.\n"
+  },
+  "servers": [
+    {
+      "url": "https://rmb.testingenv.co.in/api/customer/v1",
+      "description": "Testing"
+    },
+    {
+      "url": "http://localhost/api/customer/v1",
+      "description": "Local"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "App",
+      "description": "Launch-time configuration."
+    },
+    {
+      "name": "Authentication",
+      "description": "Code sign-in to the mobile number saved on the customer. No passwords, no sign-up."
+    },
+    {
+      "name": "Profile",
+      "description": "The signed-in customer."
+    },
+    {
+      "name": "Home",
+      "description": "The orders that are scheduled or on their way."
+    },
+    {
+      "name": "Orders",
+      "description": "My orders, their stages and forecast, live tracking and the site operations."
+    },
+    {
+      "name": "Quality Control",
+      "description": "Slump, temperature, cubes and remarks recorded by the QC technician."
+    },
+    {
+      "name": "Notifications",
+      "description": "The notification list and push devices."
+    }
+  ],
+  "paths": {
+    "/app/config": {
+      "get": {
+        "operationId": "get_app_config",
+        "summary": "App config: versions, the words of the stages",
+        "tags": [
+          "App"
+        ],
+        "security": [],
+        "description": "Public. The stage names and the order states the customer sees, the app versions, the support phone and `canPlaceOrders` (false).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    "supportPhone": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "stages": {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    "orderStatus": {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    "tabs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "trackingIntervalSeconds": {
+                      "type": "integer"
+                    },
+                    "canPlaceOrders": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in": {
+      "post": {
+        "operationId": "post_sign_in",
+        "summary": "Sign In: send the code",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "description": "Sends a 6-digit code to the mobile number saved on a **customer** of RMB. `404 CUSTOMER_NOT_FOUND` when the number is not a customer, `403 ACCOUNT_INACTIVE`, `429 TOO_MANY_REQUESTS`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "example": "5001234500",
+                    "description": "The mobile number (the field of the Cash app). `phone` is accepted too."
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "Same as identifier."
+                  },
+                  "countryCode": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpSent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in/resend-otp": {
+      "post": {
+        "operationId": "post_resend_otp",
+        "summary": "Sign In: send a new code",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "description": "After `resendAfterSeconds` (`429 RESEND_TOO_SOON` before that).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verificationId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "verificationId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in/verify-otp": {
+      "post": {
+        "operationId": "post_verify_otp",
+        "summary": "Sign In: enter the code",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "description": "Answers with the tokens. A sign-in replaces the older tokens of the customer (one phone at a time). `422 INVALID_OTP` (with `attemptsRemaining`), `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`. Testing: the code is `123456`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verificationId": {
+                    "type": "string"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "example": "123456"
+                  },
+                  "device": {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "description": "The Firebase push token."
+                      },
+                      "platform": {
+                        "type": "string",
+                        "enum": [
+                          "android",
+                          "ios"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "appVersion": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "verificationId",
+                  "otp"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "post_refresh",
+        "summary": "Refresh the access token",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "description": "The refresh token works once; the answer has new tokens. `401 SESSION_EXPIRED`: sign in again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "operationId": "post_sign_out",
+        "summary": "Profile: Sign out",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "deviceToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "get_me",
+        "summary": "Profile: the signed-in customer",
+        "tags": [
+          "Profile"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/User"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "hasEmail": {
+                          "type": "boolean"
+                        },
+                        "kyc": {
+                          "type": "string"
+                        },
+                        "isKycVerified": {
+                          "type": "boolean"
+                        },
+                        "access": {
+                          "$ref": "#/components/schemas/Access"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home": {
+      "get": {
+        "operationId": "get_home",
+        "summary": "Home: the orders that are scheduled or on their way",
+        "tags": [
+          "Home"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userName": {
+                      "type": "string"
+                    },
+                    "companyName": {
+                      "type": "string"
+                    },
+                    "activeOrders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderCard"
+                      }
+                    },
+                    "unreadNotifications": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "operationId": "get_orders",
+        "summary": "My Orders: list",
+        "tags": [
+          "Orders"
+        ],
+        "description": "The orders of the customer, newest first. `status`: `today`, `upcoming`, `active` (scheduled or delivering), `completed`, `cancelled`, `all`.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "upcoming",
+                "active",
+                "completed",
+                "cancelled",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Order number, site or project."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderCard"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "isEmpty": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}": {
+      "get": {
+        "operationId": "get_order",
+        "summary": "Order Details / Status",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The order id (`orderId` of the order card)."
+          }
+        ],
+        "description": "The card, the project, the **forecast** and **every truck trip with its seven stages** (done, current, pending, with times).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/tracking": {
+      "get": {
+        "operationId": "get_order_tracking",
+        "summary": "Live Tracking",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The order id (`orderId` of the order card)."
+          }
+        ],
+        "description": "One row per truck and per pump, and the truck the screen follows at the top level. The truck is on the map (`truckVisible`) only while it is on its trip. `estimatedArrival` is the time the truck is at the site: the real time once it is there, else the plan moved by the delay (`isEstimated`). Poll every `tracking.intervalSeconds` while a truck is on its way. The driver is never in the answer.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tracking"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/operations": {
+      "get": {
+        "operationId": "get_order_operations",
+        "summary": "Site Checkpoint / Pouring / Assigned Resources",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The order id (`orderId` of the order card)."
+          }
+        ],
+        "description": "The trucks, pumps and QC technician of the order and how far the work on the site is.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operations"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/quality-check": {
+      "get": {
+        "operationId": "get_order_quality_check",
+        "summary": "QC Checkpoint",
+        "tags": [
+          "Quality Control"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The order id (`orderId` of the order card)."
+          }
+        ],
+        "description": "What the QC technician recorded at plant QC and at the site inspection: slump, temperature, cubes and remarks. `pending` until the first record.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityCheck"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "get_notifications",
+        "summary": "Notifications: load",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "unreadCount": {
+                      "type": "integer"
+                    },
+                    "isEmpty": {
+                      "type": "boolean"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/mark-all-read": {
+      "post": {
+        "operationId": "post_mark_all_read",
+        "summary": "Notifications: Mark all read",
+        "tags": [
+          "Notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "marked": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{notificationId}": {
+      "patch": {
+        "operationId": "patch_notification",
+        "summary": "Notifications: open one notification",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "isRead": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "post": {
+        "operationId": "post_device",
+        "summary": "Push notifications: register this device",
+        "tags": [
+          "Notifications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "android",
+                      "ios"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "appVersion": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "registered": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_device",
+        "summary": "Push notifications: stop notifying this device",
+        "tags": [
+          "Notifications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The `accessToken` of sign-in."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "OtpSent": {
+        "type": "object",
+        "properties": {
+          "verificationId": {
+            "type": "string"
+          },
+          "maskedContact": {
+            "type": "string",
+            "example": "•••••••500"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "sms"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "type": "integer"
+          },
+          "resendAfterSeconds": {
+            "type": "integer"
+          },
+          "nextAction": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "verify_otp"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Access": {
+        "type": "object",
+        "properties": {
+          "userType": {
+            "type": "string",
+            "enum": [
+              "user"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          },
+          "canUseApp": {
+            "type": "boolean"
+          },
+          "canCreateDraftOrders": {
+            "type": "boolean"
+          },
+          "canSubmitOrders": {
+            "type": "boolean"
+          },
+          "canMakePayments": {
+            "type": "boolean"
+          },
+          "blockedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "blockedMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "home"
+            ]
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The customer id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The contact person (else the company)."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "is_kyc_verified": {
+            "type": "boolean"
+          },
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "business"
+            ]
+          },
+          "kycStatus": {
+            "type": "string",
+            "enum": [
+              "not_required"
+            ]
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "home"
+            ]
+          },
+          "kyc": {
+            "type": "string"
+          },
+          "accountState": {
+            "type": "string"
+          },
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          }
+        }
+      },
+      "OrderCard": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "Use it in the paths. Not the ERP order number."
+          },
+          "orderNo": {
+            "type": "string",
+            "description": "The order number the customer knows."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "delivering",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "grade": {
+            "type": "string",
+            "description": "The mix code."
+          },
+          "location": {
+            "type": "string",
+            "description": "The site."
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "timeSlot": {
+            "type": "string",
+            "example": "8:00 AM - 12:00 PM"
+          },
+          "volume": {
+            "type": "string",
+            "example": "60 m³"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-16"
+          },
+          "amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "delivered": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "not_required"
+            ]
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "trucks": {
+            "type": "integer"
+          },
+          "pump": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Stage": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "not_started, loading, qc, travel, insp, pouring, cleaning, return, waiting, completed; a pump: pump_qc ... pump_return."
+          },
+          "label": {
+            "type": "string",
+            "description": "What to show the customer."
+          },
+          "progress": {
+            "type": "integer",
+            "description": "0-100."
+          }
+        }
+      },
+      "StageRow": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "current",
+              "pending"
+            ]
+          },
+          "plannedStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "plannedEnd": {
+            "type": "string",
+            "nullable": true
+          },
+          "actualStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "actualEnd": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TripSummary": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "truck",
+              "pump"
+            ]
+          },
+          "tripNo": {
+            "type": "integer"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              }
+            }
+          },
+          "quantityM3": {
+            "type": "number",
+            "nullable": true
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageRow"
+            }
+          }
+        }
+      },
+      "Forecast": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "on_time",
+              "delayed"
+            ]
+          },
+          "delayMinutes": {
+            "type": "integer"
+          },
+          "originalFinish": {
+            "type": "string",
+            "nullable": true
+          },
+          "forecastFinish": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrderCard"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              "siteAccess": {
+                "type": "string",
+                "nullable": true
+              },
+              "invoice": {
+                "type": "string",
+                "nullable": true
+              },
+              "invoiceStatus": {
+                "type": "string"
+              },
+              "technicianRequired": {
+                "type": "boolean"
+              },
+              "nextScreen": {
+                "type": "string"
+              },
+              "forecast": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Forecast"
+                  }
+                ],
+                "nullable": true
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TripSummary"
+                },
+                "description": "Every truck trip with its seven stages."
+              }
+            }
+          }
+        ]
+      },
+      "TrackingTruck": {
+        "type": "object",
+        "properties": {
+          "tripNo": {
+            "type": "integer"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              }
+            }
+          },
+          "quantityM3": {
+            "type": "number"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "truckVisible": {
+            "type": "boolean"
+          },
+          "currentLocation": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "estimatedArrival": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the truck is at the site: its time once it is there, else the plan moved by the delay."
+          },
+          "distanceToSiteKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "isEstimated": {
+            "type": "boolean"
+          },
+          "delivered": {
+            "type": "boolean"
+          },
+          "speedKmh": {
+            "type": "integer",
+            "nullable": true
+          },
+          "lastSeenSeconds": {
+            "type": "integer",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "wialon",
+              "phone"
+            ]
+          }
+        }
+      },
+      "Tracking": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "enum": [
+              "Scheduled",
+              "In Progress",
+              "Completed"
+            ]
+          },
+          "driver": {
+            "type": "string",
+            "nullable": true,
+            "description": "Always null: the driver is not shown."
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "truckVisible": {
+            "type": "boolean"
+          },
+          "truckHiddenNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "currentLocation": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "nullable": true
+          },
+          "estimatedArrival": {
+            "type": "string",
+            "nullable": true
+          },
+          "mapImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isEstimated": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "gps"
+            ]
+          },
+          "currentStage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "pouringUntil": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredQuantity": {
+            "type": "number"
+          },
+          "totalQuantity": {
+            "type": "number"
+          },
+          "trips": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "completed": {
+                "type": "integer"
+              },
+              "active": {
+                "type": "integer"
+              }
+            }
+          },
+          "firstLoadingAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "lastSeenSeconds": {
+            "type": "integer",
+            "nullable": true
+          },
+          "distanceToSiteKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "speedKmh": {
+            "type": "integer",
+            "nullable": true
+          },
+          "tracking": {
+            "type": "object",
+            "properties": {
+              "active": {
+                "type": "boolean"
+              },
+              "intervalSeconds": {
+                "type": "integer",
+                "description": "Poll this screen this often while a truck is on its way."
+              }
+            }
+          },
+          "forecast": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Forecast"
+              }
+            ],
+            "nullable": true
+          },
+          "pumps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "installedAt": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "trucks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingTruck"
+            }
+          },
+          "nearSiteKm": {
+            "type": "number"
+          }
+        }
+      },
+      "Operations": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "siteProgress": {
+            "type": "object",
+            "properties": {
+              "checkpoint": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "completedAt": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "truck",
+                    "pump",
+                    "technician"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer"
+                },
+                "eta": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isEstimated": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "QualityCheck": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified"
+            ]
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Site inspection · trip 1"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "Slump 95 mm · 28.5 °C · 6 cubes taken"
+                }
+              }
+            }
+          },
+          "checkedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "order_scheduled",
+              "time_changed",
+              "truck_on_the_way",
+              "truck_arrived",
+              "pouring_started",
+              "delayed",
+              "delivered"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,7 +11,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Customer extends Model implements HasMedia
 {
-    use HasFactory, SoftDeletes, InteractsWithMedia;
+    // HasApiTokens: the customer app signs in as the customer himself (customers have no `users` row).
+    use HasFactory, SoftDeletes, InteractsWithMedia, \Laravel\Sanctum\HasApiTokens;
 
     protected $fillable = [
         'group_id',

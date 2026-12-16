@@ -47,6 +47,7 @@ use Illuminate\Support\Facades\Artisan;
 Route::get('api-docs/spec/{api}', function (string $api) {
     [$file, $base] = [
         'driver' => ['api/driver/swagger/openapi.json', '/api/driver/v1'],
+        'customer' => ['api/customer/swagger/openapi.json', '/api/customer/v1'],
     ][$api];
     abort_unless(is_file(public_path($file)), 404, 'API specification has not been deployed.');
 
@@ -59,10 +60,11 @@ Route::get('api-docs/spec/{api}', function (string $api) {
 
     return response()->json($spec, 200, ['Access-Control-Allow-Origin' => '*', 'Cache-Control' => 'no-store'],
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-})->whereIn('api', ['driver'])->name('api-docs.console-spec');
+})->whereIn('api', ['driver', 'customer'])->name('api-docs.console-spec');
 
 // The Swagger console of the driver app API at an address that needs no "/index.html" (the web server of the hosting gives 403 for the folder itself).
 Route::get('api-docs/driver', fn () => response()->file(public_path('api/driver/swagger/index.html'), ['Content-Type' => 'text/html; charset=UTF-8']))->name('api-docs.driver');
+Route::get('api-docs/customer', fn () => response()->file(public_path('api/customer/swagger/index.html'), ['Content-Type' => 'text/html; charset=UTF-8']))->name('api-docs.customer');
 
 Route::get('/restart-queue', function () {
     Artisan::call('queue:restart');

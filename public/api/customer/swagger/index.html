@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-mode">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>RMB Optimizer — Customer API v1</title>
+
+  <!--
+    Assets are VENDORED, not loaded from a CDN.
+
+    A CDN <script> tag means the docs break the moment the network is
+    restricted, and it hands a third party the ability to run JavaScript
+    on a page where your team types real bearer tokens into the Authorize
+    box. Neither is worth the 2 MB saved.
+  -->
+  <link rel="stylesheet" href="/api/driver/swagger/swagger-ui.css">
+
+  <style>
+    /* ============================================================
+       RMB Dubai console theme
+       swagger-ui.css ships a real dark mode (html.dark-mode) with
+       tested contrast on every operation, table and form control --
+       so that does the heavy lifting below. This block only adds the
+       console header and a few tokens that echo its own palette.
+       ============================================================ */
+    :root {
+      --bg:      #1c2022;
+      --panel:   #2a2e30;
+      --panel-2: #232729;
+      --border:  #454c50;
+      --text:    #e4e6e6;
+      --muted:   #b7bcbf;
+      --accent:  #e2a339;
+      --accent-ink: #1a1205;
+      --post:    #3ece90;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); font-family: var(--sans); }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+    .swagger-ui .topbar { display: none; }
+    /* The default title/description block is hidden -- the console
+       header below replaces it, so the page doesn't say the same
+       thing twice before you reach the first endpoint. */
+    .swagger-ui .information-container { display: none; }
+    .swagger-ui .wrapper { max-width: 1160px; }
+
+    /* ---------- console header ---------- */
+    .console {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 40px 40px 0;
+    }
+    .console__top {
+      max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      gap: 40px; justify-content: space-between; align-items: flex-start;
+    }
+    .console__identity { max-width: 560px; flex: 1 1 400px; }
+    .console__title {
+      margin: 0; font-size: 27px; font-weight: 700; color: var(--text);
+      letter-spacing: -.01em;
+    }
+    .console__desc {
+      margin: 12px 0 0; font-size: 14px; line-height: 1.65; color: var(--muted);
+    }
+    .console__desc code {
+      font: 12.5px var(--mono); background: var(--bg); color: var(--accent);
+      border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px;
+    }
+    .console__badges { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font: 600 11px var(--mono); padding: 4px 9px; border-radius: 4px;
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+    }
+    .badge--accent { color: var(--accent); border-color: #4a3b1a; }
+
+    .console__panel {
+      width: 380px; flex: 0 0 auto; background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 6px; padding: 6px 16px 14px;
+    }
+    .console__panel-head {
+      font: 600 12px var(--sans); color: var(--text);
+      padding: 12px 0 8px; border-bottom: 1px solid var(--border);
+    }
+    .console__panel-row {
+      display: flex; align-items: center; gap: 12px; padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .console__panel-row:last-of-type { border-bottom: none; }
+    .console__panel-row .k {
+      font: 600 11.5px var(--mono); color: var(--accent); width: 108px; flex-shrink: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .console__panel-row .v {
+      flex: 1; font: 12px var(--mono); color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .console__panel-row button {
+      font: 600 11px var(--sans); color: var(--muted); background: transparent;
+      border: 1px solid var(--border); border-radius: 4px; padding: 4px 9px;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .console__panel-row button:hover { border-color: var(--accent); color: var(--accent); }
+    .console__panel-row button.copied { border-color: var(--post); color: var(--post); }
+    .console__panel-note {
+      margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: var(--muted);
+    }
+
+    .console__foot {
+      max-width: 1160px; margin: 20px auto 0; padding: 16px 0 24px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px; line-height: 1.65; color: var(--muted);
+      display: flex; gap: 8px;
+    }
+    .console__foot svg { flex-shrink: 0; margin-top: 2px; }
+    .console__foot strong { color: var(--text); font-weight: 600; }
+
+    @media (max-width: 760px) {
+      .console { padding: 28px 20px 0; }
+      .console__panel { width: 100%; }
+      .console__foot { padding: 16px 20px 24px; margin-top: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="console">
+    <div class="console__top">
+      <div class="console__identity">
+        <h1 class="console__title">RMB Optimizer Customer API</h1>
+        <p class="console__desc">
+          Console for testing the customer app API of the RMB Optimizer: a customer signs in with his mobile number and sees his orders, the stage of each truck, the forecast, the truck on the map and notifications. The same paths and JSON as the AntFast Cash customer app. Bearer token required on everything except <code>/app/config</code> and <code>/auth/*</code> (sign-out needs it).
+        </p>
+        <div class="console__badges">
+          <span class="badge badge--accent">v1</span>
+          <span class="badge">OAS 3.0</span>
+          <span class="badge" id="op-count">operations</span>
+        </div>
+      </div>
+
+      <div class="console__panel">
+        <div class="console__panel-head">Connect</div>
+        <div class="console__panel-row">
+          <span class="k">Testing</span>
+          <code class="v">rmb.testingenv.co.in</code>
+          <button type="button" class="rmb-copy" data-copy="https://rmb.testingenv.co.in/api/customer/v1">Copy</button>
+        </div>
+        <div class="console__panel-row">
+          <span class="k">Local</span>
+          <code class="v">localhost</code>
+          <button type="button" class="rmb-copy" data-copy="http://localhost/api/customer/v1">Copy</button>
+        </div>
+        <div class="console__panel-head" style="margin-top: 4px;">Authentication</div>
+        <div class="console__panel-row">
+          <span class="k">Authorization</span>
+          <code class="v">Bearer &lt;token&gt;</code>
+        </div>
+        <div class="console__panel-note">
+          Not required on <code style="color:var(--accent);">/app/config</code> and
+          <code style="color:var(--accent);">/auth/*</code>. Tokens are per server — sign in again
+          after switching servers above.
+        </div>
+        <div class="console__panel-head" style="margin-top: 4px;">Quick start</div>
+        <div class="console__panel-note">
+          <code style="color:var(--accent);">auth/sign-in</code> with the mobile number of a customer →
+          <code style="color:var(--accent);">auth/sign-in/verify-otp</code> with code <code style="color:var(--accent);">123456</code>
+          (testing / local only). The token is put into <strong>Authorize</strong> for you. Then <code style="color:var(--accent);">orders</code>.
+        </div>
+      </div>
+    </div>
+
+    <div class="console__foot">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <span><strong>Try it out</strong> sends a real request from your browser, so it only works
+      if this page can reach the server picked above. If it can't, copy the curl command from
+      the response section of that operation and run it from a terminal that can.</span>
+    </div>
+  </div>
+
+  <div id="swagger-ui"></div>
+
+  <script>
+    document.querySelectorAll('.rmb-copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+          var original = btn.textContent;
+          btn.textContent = 'Copied';
+          btn.classList.add('copied');
+          setTimeout(function () {
+            btn.textContent = original;
+            btn.classList.remove('copied');
+          }, 1500);
+        });
+      });
+    });
+  </script>
+
+  <script src="/api/driver/swagger/swagger-ui-bundle.js"></script>
+  <script src="/api/driver/swagger/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      // This server first: the spec from Laravel puts APP_URL (.env) + the API's base path at the top of
+      // `servers` (routes/api_docs.php). Without Laravel (static hosting) the plain spec is used.
+      fetch('/api-docs/spec/customer', { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+        .catch(function () { return fetch('/api/customer/swagger/openapi.json', { cache: 'no-store' }).then(function (r) { return r.json(); }); })
+        .then(function (spec) {
+        var here = (spec.servers && spec.servers[0]) ? spec.servers[0].url : '';
+        var ops = 0; Object.keys(spec.paths || {}).forEach(function (p) { ops += Object.keys(spec.paths[p]).length; });
+        var oc = document.getElementById('op-count'); if (oc) { oc.textContent = ops + ' operations'; }
+        var row = document.createElement('div');
+        row.className = 'console__panel-row';
+        row.innerHTML = '<span class="k">This server</span><code class="v"></code><button type="button" class="rmb-copy">Copy</button>';
+        row.querySelector('code').textContent = here.replace(/^https?:\/\//, '').replace('/api/customer/v1', '');
+        row.querySelector('button').addEventListener('click', function () { navigator.clipboard.writeText(here); });
+        var first = document.querySelector('.console__panel-row');
+        if (first && spec.servers[0].description === 'This server (APP_URL)') { first.parentNode.insertBefore(row, first); }
+      window.ui = SwaggerUIBundle({
+        spec: spec,
+        dom_id: '#swagger-ui',
+
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+        layout: 'StandaloneLayout',
+
+        // The whole reason to use Swagger UI over Redoc: requests are
+        // executed against the real server from this page.
+        tryItOutEnabled: true,
+
+        // Survives a page reload, so nobody re-pastes a token after
+        // every refresh. Browser localStorage only.
+        persistAuthorization: true,
+
+        // Collapsed by default -- 20 operations expanded is unusable.
+        docExpansion: 'none',
+        defaultModelsExpandDepth: 1,
+        defaultModelExpandDepth: 3,
+        displayRequestDuration: true,
+        filter: true,
+        deepLinking: true,
+        showExtensions: true,
+        showCommonExtensions: true,
+
+        // Servers come from the spec, so the dropdown offers testing and
+        // local without anyone editing a URL by hand.
+        // Sign-in and refresh answer with an accessToken: put it into
+        // Authorize so the next call is signed in, instead of copying it
+        // by hand. Runs only on successful JSON responses that carry one.
+        responseInterceptor: function (res) {
+          try {
+            if (res.ok && /\/auth\/(sign-in\/verify-otp|refresh)$/.test(res.url || '')) {
+              var body = res.obj || JSON.parse(res.text || '{}');
+              if (body && body.accessToken && window.ui) {
+                window.ui.preauthorizeApiKey('bearerAuth', body.accessToken);
+                console.info('Customer API: signed in — token added to Authorize.');
+              }
+            }
+          } catch (e) { /* not JSON: leave it */ }
+          return res;
+        },
+
+        requestInterceptor: function (req) {
+          // Laravel returns HTML error pages unless asked for JSON --
+          // without this, a 422 renders as a wall of markup instead of
+          // the validation errors you wanted to read.
+          req.headers['Accept'] = 'application/json';
+          return req;
+        },
+
+        onComplete: function () {
+          console.info('RMB Optimizer Customer API docs ready.');
+        }
+      });
+      });
+    };
+  </script>
+</body>
+</html>

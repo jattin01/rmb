@@ -230,5 +230,9 @@ return [
         'driver' => [
             'credentials' => env('FIREBASE_DRIVER_CREDENTIALS'),
         ],
+        // The customer app has its own Firebase project (push notifications only). No key set: nothing is sent.
+        'customer' => [
+            'credentials' => env('FIREBASE_CUSTOMER_CREDENTIALS'),
+        ],
     ],
 ];
