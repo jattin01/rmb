@@ -17,6 +17,8 @@ class Kernel extends ConsoleKernel
         // Wialon GPS: the vehicle list, and the positions of the vehicles on live trips.
         $schedule->command('wialon:sync')->cron('*/' . max(1, (int) config('wialon.sync_minutes', 15)) . ' * * * *')->withoutOverlapping();
         $schedule->command('wialon:positions')->everyThirtySeconds()->withoutOverlapping();
+        // The ERP (RMB): customers, projects and mixes, in full, every few hours (only when switched on in Settings > ERP).
+        $schedule->command('erp:sync')->everyThreeHours()->withoutOverlapping();
         // The live forecast: the Production Manager is told when a trip is late and an action is proposed.
         $schedule->command('forecast:notify')->everyMinute()->withoutOverlapping();
         // The driver app: new, changed and cancelled trips in the notification list of each driver.

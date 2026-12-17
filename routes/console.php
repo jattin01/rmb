@@ -38,6 +38,36 @@ Artisan::command('wialon:sync {--company= : Only this company id}', function () 
     }
 })->purpose('Read the Wialon vehicle list and link units to mixers and pumps by name');
 
+/*
+| ERP (RMB, read-only): customers, projects and mixes of RMBG and RMBR are read in full and linked to ours when it is clear
+| (App\Services\Erp\ErpSync). Runs from the scheduler only when Settings > ERP has reading switched on; run by hand with
+| --force to read while it is off.
+*/
+Artisan::command('erp:sync {resource?* : customers, projects or mixes (all when empty)} {--force : Read even when reading is switched off}', function () {
+    $settings = \App\Models\ErpSetting::current();
+    if (! $settings->exists || ! $settings->hasKey()) {
+        $this->info('The ERP key is not saved in Settings > ERP.');
+
+        return 0;
+    }
+    if (! $settings->enabled && ! $this->option('force')) {
+        $this->info('Reading from the ERP is switched off in Settings > ERP.');
+
+        return 0;
+    }
+    $only = (array) $this->argument('resource');
+    $bad = array_diff($only, array_keys(\App\Services\Erp\ErpSync::RESOURCES));
+    if ($bad) {
+        $this->error('Unknown resource: ' . implode(', ', $bad));
+
+        return 1;
+    }
+    $r = (new \App\Services\Erp\ErpSync(\App\Services\Erp\ErpClient::forSettings($settings)))->run($settings, $only ?: null);
+    $this->line($r['message']);
+
+    return $r['ok'] ? 0 : 1;
+})->purpose('Read the ERP customers, projects and mixes and link them to ours');
+
 Artisan::command('driver:notify', function () {
     $written = app(\App\Services\DriverApp\DriverNotifier::class)->run();
     $this->info($written . ' driver notification(s) written.');

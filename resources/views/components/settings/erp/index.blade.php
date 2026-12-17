@@ -110,9 +110,11 @@
                     <div class="wl-actions">
                         <button type="submit" class="btn btn-success">Save</button>
                         <button type="submit" form="erpTestForm" class="btn export-btn">Test connection</button>
+                        <button type="submit" form="erpSyncForm" class="btn export-btn">Read customers, projects and mixes now</button>
                     </div>
                 </form>
                 <form id="erpTestForm" method="POST" action="{{ route('settings.erp.test') }}">@csrf</form>
+                <form id="erpSyncForm" method="POST" action="{{ route('settings.erp.sync') }}">@csrf</form>
 
                 @if ($settings->last_test_at)
                     <p class="wl-last {{ $settings->last_test_ok ? 'text-muted' : 'text-danger' }}">
@@ -125,6 +127,17 @@
                             @endforeach
                         </div>
                     @endif
+                @endif
+
+                @if ($records->isNotEmpty())
+                    <div class="wl-stats">
+                        @foreach (['customers' => 'Customers', 'projects' => 'Projects', 'mixes' => 'Mixes'] as $key => $title)
+                            @if ($records->has($key))
+                                <div class="wl-stat"><b>{{ number_format((int) $records[$key]->linked) }} / {{ number_format((int) $records[$key]->total) }}</b><span>{{ $title }} linked to ours</span></div>
+                            @endif
+                        @endforeach
+                    </div>
+                    <p class="wl-last"><a href="{{ route('settings.erp.records') }}">See the records and link the ones that are not linked</a></p>
                 @endif
 
                 @if ($settings->last_sync_at)

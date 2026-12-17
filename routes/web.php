@@ -277,6 +277,10 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
             Route::get('/', 'edit')->name('settings.erp');
             Route::put('/', 'update')->name('settings.erp.update');
             Route::post('/test', 'test')->name('settings.erp.test');
+            Route::post('/sync', 'sync')->name('settings.erp.sync');
+            Route::get('/records', 'records')->name('settings.erp.records');
+            Route::post('/records/{record}/link', 'link')->whereNumber('record')->name('settings.erp.link');
+            Route::delete('/records/{record}/link', 'unlink')->whereNumber('record')->name('settings.erp.unlink');
         });
 
         //Batching Plant
