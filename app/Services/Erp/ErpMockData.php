@@ -106,6 +106,13 @@ class ErpMockData
             }
         }
 
+        // The same product code in the same company context, for another contract company: a different mix record.
+        $rows[] = [
+            'TECH_PT_PRODUCT_TYPE' => 'RM', 'TECH_PM_PRODUCT_CODE' => 'MXC30', 'TECH_PM_PRODUCT_DESCRIPTION' => 'Mock mix C30 (RMBR contract)',
+            'TECH_PM_PRODUCT_REF_CODE' => null, 'TECH_PM_GRADE' => 'C30', 'TECH_PM_STATUS' => 'A', 'TECH_PM_COMP_STR' => 30,
+            'AD_CM_COMPANY_CODE' => 'RMBG', 'RM_UM_UOM_CODE' => 'M3', 'TECH_PM_SLUMP' => 120, 'PRODUCT_COMPANY_CODE' => 'RMBG', 'CONTRACT_COMPANY' => 'RMBR',
+        ];
+
         return $rows;
     }
 

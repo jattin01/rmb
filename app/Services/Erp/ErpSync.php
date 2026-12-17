@@ -28,9 +28,12 @@ class ErpSync
             'status' => 'SALES_CUS_CUSTOMER_STATUS', 'code_alone' => false],
         'projects'  => ['company' => 'AD_BR_CODE', 'code' => 'SALES_PM_PROJECT_CODE', 'name' => ['SALES_PM_PROJECT_NAME'],
             'status' => 'SALES_PM_PROJECT_STATUS', 'code_alone' => false],
-        // Our product codes are the mix codes themselves, so the code alone is enough for a mix.
-        'mixes'     => ['company' => 'AD_CM_COMPANY_CODE', 'code' => 'TECH_PM_PRODUCT_CODE', 'name' => ['TECH_PM_PRODUCT_DESCRIPTION'],
-            'status' => 'TECH_PM_STATUS', 'code_alone' => true],
+        // A product code is common across company contexts (RMB, 17 Dec 2026): a mix is identified by all four fields, the
+        // three that make its record here (company of the product, product code, contract company) and AD_CM_COMPANY_CODE as
+        // its company. Our product codes are the mix codes themselves, so the product code alone is enough to match one
+        // of ours, inside the company.
+        'mixes'     => ['company' => 'AD_CM_COMPANY_CODE', 'code' => ['PRODUCT_COMPANY_CODE', 'TECH_PM_PRODUCT_CODE', 'CONTRACT_COMPANY'], 'match_code' => 'TECH_PM_PRODUCT_CODE',
+            'name' => ['TECH_PM_PRODUCT_DESCRIPTION'], 'status' => 'TECH_PM_STATUS', 'code_alone' => true],
     ];
 
     private ErpClient $client;
@@ -86,7 +89,7 @@ class ErpSync
 
             // The whole list of this company, or an exception: a half-read list must not remove anything.
             foreach ($this->client->all($resource, [$def['company'] => $erpCompany]) as $row) {
-                $code = trim((string) ($row[$def['code']] ?? ''));
+                $code = $this->code($row, $def);
                 if ($code === '') {
                     continue;
                 }
@@ -168,7 +171,7 @@ class ErpSync
     private function match(string $resource, array $def, ErpRecord $record, int $companyId, array $taken): array
     {
         $rows = $this->candidates($resource, $companyId);
-        $code = $this->key($record->erp_code);
+        $code = $this->key((string) (isset($def['match_code']) ? ($record->data[$def['match_code']] ?? '') : $record->erp_code));
         $name = $this->key((string) $record->name);
         $byCode = array_keys(array_filter($rows, fn ($r) => $code !== '' && $r['code'] === $code));
         $byName = array_keys(array_filter($rows, fn ($r) => $name !== '' && $r['name'] === $name));
@@ -224,6 +227,19 @@ class ErpSync
     public function key(string $text): string
     {
         return trim(preg_replace('/\s+/', ' ', preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtoupper($text))));
+    }
+
+    /** The record's own code: one field, or the fields that together identify it, joined with | (empty when its main code is missing). */
+    private function code(array $row, array $def): string
+    {
+        if (! is_array($def['code'])) {
+            return trim((string) ($row[$def['code']] ?? ''));
+        }
+        if (trim((string) ($row[$def['match_code']] ?? '')) === '') {
+            return '';
+        }
+
+        return implode('|', array_map(fn ($field) => trim((string) ($row[$field] ?? '')), $def['code']));
     }
 
     private function name(array $row, array $def): ?string

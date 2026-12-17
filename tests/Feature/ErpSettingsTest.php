@@ -144,7 +144,7 @@ class ErpSettingsTest extends TestCase
         $this->assertTrue($s->last_test_ok);
         $this->assertSame(620, $s->last_test_counts['customers']);
         $this->assertSame(40, $s->last_test_counts['projects']);
-        $this->assertSame(6, $s->last_test_counts['mixes']);
+        $this->assertSame(7, $s->last_test_counts['mixes']);
         $this->assertSame(24, $s->last_test_counts['truck-mixers']);
         $this->assertSame(8, $s->last_test_counts['pumps']);
         Http::assertSentCount(5);

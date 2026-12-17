@@ -125,7 +125,7 @@ class ErpSyncTest extends TestCase
         $this->assertTrue($r['ok'], $r['message']);
         $this->assertSame(620, ErpRecord::where('resource', 'customers')->count());
         $this->assertSame(40, ErpRecord::where('resource', 'projects')->count());
-        $this->assertSame(6, ErpRecord::where('resource', 'mixes')->count());
+        $this->assertSame(7, ErpRecord::where('resource', 'mixes')->count());
         $this->assertSame(620, $r['resources']['customers']['read']);
         $this->assertSame(620, $r['resources']['customers']['new']);
         $first = $this->linkOf('customers', 'RMBG', 'C00001');
@@ -204,11 +204,30 @@ class ErpSyncTest extends TestCase
 
         $this->sync(['mixes']);
 
-        $this->assertSame($mine, $this->linkOf('mixes', 'RMBG', 'MXC30')->local_id);
-        $this->assertSame('product', $this->linkOf('mixes', 'RMBG', 'MXC30')->local_type);
-        $this->assertNull($this->linkOf('mixes', 'RMBG', 'MXC40')->local_id, 'MXC40 here belongs to the other company');
-        $this->assertNull($this->linkOf('mixes', 'RMBR', 'MXC30')->local_id);
-        $this->assertNotNull($this->linkOf('mixes', 'RMBR', 'MXC40')->local_id);
+        // A mix is identified by its product company, product code and contract company (RMB, 17 Dec 2026).
+        $this->assertSame($mine, $this->linkOf('mixes', 'RMBG', 'RMBG|MXC30|RMBG')->local_id);
+        $this->assertSame('product', $this->linkOf('mixes', 'RMBG', 'RMBG|MXC30|RMBG')->local_type);
+        $this->assertNull($this->linkOf('mixes', 'RMBG', 'RMBG|MXC40|RMBG')->local_id, 'MXC40 here belongs to the other company');
+        $this->assertNull($this->linkOf('mixes', 'RMBR', 'RMBR|MXC30|RMBR')->local_id);
+        $this->assertNotNull($this->linkOf('mixes', 'RMBR', 'RMBR|MXC40|RMBR')->local_id);
+    }
+
+    public function test_the_same_product_code_for_another_contract_company_is_another_mix(): void
+    {
+        $mine = $this->product('Our C30', 'MXC30', $this->rmbg);
+
+        $this->sync(['mixes']);
+
+        $one = $this->linkOf('mixes', 'RMBG', 'RMBG|MXC30|RMBG');
+        $two = $this->linkOf('mixes', 'RMBG', 'RMBG|MXC30|RMBR');
+        $this->assertNotNull($two, 'a second record, not the first one overwritten');
+        $this->assertSame('RMBR', $two->data['CONTRACT_COMPANY']);
+        $this->assertSame('RMBG', $one->data['CONTRACT_COMPANY']);
+        $this->assertSame(2, ErpRecord::where(['resource' => 'mixes', 'erp_company_code' => 'RMBG'])->where('name', 'like', 'Mock mix C30%')->count());
+        // Both could be our one product: only one is linked by itself, the other is left for a person.
+        $linked = collect([$one, $two])->filter(fn ($r) => $r->local_id === $mine);
+        $this->assertCount(1, $linked);
+        $this->assertSame('ambiguous', collect([$one, $two])->first(fn ($r) => $r->local_id === null)->issue);
     }
 
     public function test_a_company_code_that_is_not_chosen_keeps_its_records_and_matches_none(): void
@@ -320,7 +339,7 @@ class ErpSyncTest extends TestCase
         $this->assertStringContainsString('switched off', Artisan::output());
 
         $this->assertSame(0, Artisan::call('erp:sync', ['resource' => ['mixes'], '--force' => true]));
-        $this->assertSame(6, ErpRecord::where('resource', 'mixes')->count());
+        $this->assertSame(7, ErpRecord::where('resource', 'mixes')->count());
         $this->assertSame(0, ErpRecord::where('resource', 'customers')->count());
 
         ErpSetting::current()->forceFill(['enabled' => true])->save();

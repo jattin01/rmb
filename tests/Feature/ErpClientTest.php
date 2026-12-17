@@ -190,7 +190,7 @@ class ErpClientTest extends TestCase
 
         $page = $this->client()->page('mixes');
 
-        $this->assertCount(6, $page['data']);
+        $this->assertCount(7, $page['data']);
         $this->assertSame([7, 7], $this->waits);
         $this->assertCount(3, $this->calls);
     }
