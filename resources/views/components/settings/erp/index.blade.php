@@ -107,10 +107,78 @@
                         </div>
                     </div>
 
+                    {{-- Trucks and pumps --}}
+                    <div class="batching-plantaddbox wl-card">
+                        <div class="wl-inner">
+                            <div class="wl-head">
+                                <p class="wl-title">Trucks and pumps</p>
+                                <p class="wl-sub">The ERP gives a truck or pump no company, only a station code. Choose the company (and plant) of each station, and the ERP field that holds the fleet number the drivers and planners use (like TM-100). A unit is linked to ours when it is in a station with a company and its fleet number is the name of one of that company's trucks or pumps. Until both are chosen nothing is linked.</p>
+                            </div>
+                            <div class="wl-grid">
+                                <div class="wl-field">
+                                    <label class="plant-label">ERP field with the fleet number</label>
+                                    <select name="fleet_number_field" class="form-control new-select">
+                                        <option value="">Not chosen</option>
+                                        @foreach ($fleetFields as $field)
+                                            <option value="{{ $field }}" @selected(old('fleet_number_field', $settings->fleet_number_field) === $field)>{{ $field }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span class="wl-hint">Pick the field whose values look like the names of our trucks.</span>
+                                </div>
+                                @if (collect($samples)->flatten()->isNotEmpty())
+                                    <div class="wl-field">
+                                        <label class="plant-label">What each field holds (trucks)</label>
+                                        <table class="wl-codes">
+                                            @foreach ($samples as $field => $values)
+                                                <tr><td><b>{{ $field }}</b></td><td class="text-muted">{{ $values ? implode(', ', $values) : 'empty' }}</td></tr>
+                                            @endforeach
+                                        </table>
+                                    </div>
+                                @endif
+                            </div>
+
+                            @if ($stations)
+                                <table class="wl-codes mt-3" style="max-width: 100%;">
+                                    <thead><tr><th>Station</th><th>Trucks</th><th>Pumps</th><th>Company</th><th>Plant</th></tr></thead>
+                                    @foreach ($stations as $code => $counts)
+                                        @php $map = $stationMaps->get($code); @endphp
+                                        <tr>
+                                            <td><b>{{ $code }}</b></td>
+                                            <td>{{ $counts['truck-mixers'] ?? 0 }}</td>
+                                            <td>{{ $counts['pumps'] ?? 0 }}</td>
+                                            <td>
+                                                <select name="stations[{{ $code }}][company]" class="form-control new-select">
+                                                    <option value="">Not chosen</option>
+                                                    @foreach ($companies as $company)
+                                                        <option value="{{ $company->id }}" @selected((string) old('stations.' . $code . '.company', $map?->group_company_id) === (string) $company->id)>{{ $company->comp_name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <select name="stations[{{ $code }}][plant]" class="form-control new-select">
+                                                    <option value="">Not chosen</option>
+                                                    @foreach ($companies as $company)
+                                                        <optgroup label="{{ $company->comp_name }}">
+                                                            @foreach ($locations->where('group_company_id', $company->id) as $location)
+                                                                <option value="{{ $location->id }}" @selected((string) old('stations.' . $code . '.plant', $map?->company_location_id) === (string) $location->id)>{{ $location->location }}</option>
+                                                            @endforeach
+                                                        </optgroup>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </table>
+                            @else
+                                <p class="wl-hint mt-3">The station codes appear here after the trucks and pumps have been read from the ERP.</p>
+                            @endif
+                        </div>
+                    </div>
+
                     <div class="wl-actions">
                         <button type="submit" class="btn btn-success">Save</button>
                         <button type="submit" form="erpTestForm" class="btn export-btn">Test connection</button>
-                        <button type="submit" form="erpSyncForm" class="btn export-btn">Read customers, projects and mixes now</button>
+                        <button type="submit" form="erpSyncForm" class="btn export-btn">Read from the ERP now</button>
                     </div>
                 </form>
                 <form id="erpTestForm" method="POST" action="{{ route('settings.erp.test') }}">@csrf</form>
@@ -131,7 +199,7 @@
 
                 @if ($records->isNotEmpty())
                     <div class="wl-stats">
-                        @foreach (['customers' => 'Customers', 'projects' => 'Projects', 'mixes' => 'Mixes'] as $key => $title)
+                        @foreach (['customers' => 'Customers', 'projects' => 'Projects', 'mixes' => 'Mixes', 'truck-mixers' => 'Trucks', 'pumps' => 'Pumps'] as $key => $title)
                             @if ($records->has($key))
                                 <div class="wl-stat"><b>{{ number_format((int) $records[$key]->linked) }} / {{ number_format((int) $records[$key]->total) }}</b><span>{{ $title }} linked to ours</span></div>
                             @endif

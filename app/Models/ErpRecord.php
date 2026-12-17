@@ -18,8 +18,17 @@ class ErpRecord extends Model
         'removed_at'    => 'datetime',
     ];
 
-    /** The local model of each resource. */
-    public const LOCAL = ['customers' => ['customer', Customer::class], 'projects' => ['project', CustomerProject::class], 'mixes' => ['product', Product::class]];
+    /** For each resource: the kind of local record, its model, and the column that holds its name. */
+    public const LOCAL = [
+        'customers'    => ['customer', Customer::class, 'name'],
+        'projects'     => ['project', CustomerProject::class, 'name'],
+        'mixes'        => ['product', Product::class, 'name'],
+        'truck-mixers' => ['mixer', TransitMixer::class, 'truck_name'],
+        'pumps'        => ['pump', Pump::class, 'pump_name'],
+    ];
+
+    /** Trucks and pumps: the ERP gives no company for them, only station codes. */
+    public const FLEET = ['truck-mixers', 'pumps'];
 
     public function scopeLive($query)
     {

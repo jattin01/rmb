@@ -6,6 +6,8 @@ use App\Helpers\ConstantHelper;
 use App\Models\ErpCompanyMap;
 use App\Models\ErpRecord;
 use App\Models\ErpSetting;
+use App\Models\ErpStationMap;
+use App\Models\CompanyLocation;
 use App\Models\GroupCompany;
 use App\Services\Erp\ErpClient;
 use App\Services\Erp\ErpException;
@@ -39,7 +41,25 @@ class ErpSettingController extends Controller
 
         $records = ErpRecord::live()->selectRaw('resource, count(*) total, sum(local_id is not null) linked')->groupBy('resource')->get()->keyBy('resource');
 
-        return view('components.settings.erp.index', compact('settings', 'companies', 'maps', 'erpCompanies', 'keySource', 'records'));
+        // Trucks and pumps: the stations the ERP gave them (with how many of each), and the values the fleet number could be.
+        $fleet = ErpRecord::live()->whereIn('resource', ErpRecord::FLEET)->get(['resource', 'data']);
+        $stations = [];
+        foreach ($fleet as $r) {
+            $code = trim((string) ($r->data[ErpSync::STATION_FIELD] ?? ''));
+            if ($code !== '') {
+                $stations[$code][$r->resource] = ($stations[$code][$r->resource] ?? 0) + 1;
+            }
+        }
+        ksort($stations);
+        $stationMaps = ErpStationMap::query()->get()->keyBy('station_code');
+        $fleetFields = ErpSync::FLEET_NUMBER_FIELDS;
+        $samples = [];
+        foreach ($fleetFields as $field) {
+            $samples[$field] = $fleet->where('resource', 'truck-mixers')->map(fn ($r) => trim((string) ($r->data[$field] ?? '')))->filter()->unique()->take(5)->values()->all();
+        }
+        $locations = CompanyLocation::query()->whereIn('group_company_id', $companies->pluck('id'))->orderBy('location')->get(['id', 'group_company_id', 'location']);
+
+        return view('components.settings.erp.index', compact('settings', 'companies', 'maps', 'erpCompanies', 'keySource', 'records', 'stations', 'stationMaps', 'fleetFields', 'samples', 'locations'));
     }
 
     public function update(Request $request)
@@ -51,11 +71,16 @@ class ErpSettingController extends Controller
             'base_url'   => ['nullable', 'url', 'max:255'],
             'companies'  => ['nullable', 'array'],
             'companies.*' => ['nullable', 'integer', 'in:' . implode(',', $allowed ?: [0])],
+            'fleet_number_field' => ['nullable', 'in:' . implode(',', ErpSync::FLEET_NUMBER_FIELDS)],
+            'stations'   => ['nullable', 'array'],
+            'stations.*.company' => ['nullable', 'integer', 'in:' . implode(',', $allowed ?: [0])],
+            'stations.*.plant'   => ['nullable', 'integer'],
         ]);
 
         $settings = ErpSetting::current();
         $settings->base_url = filled($data['base_url'] ?? null) ? rtrim($data['base_url'], '/') : null;
         $settings->enabled = $request->boolean('enabled');
+        $settings->fleet_number_field = $data['fleet_number_field'] ?? null;
         if (filled($data['api_key'] ?? null)) {
             $settings->api_key = trim($data['api_key']);   // a blank key field keeps the saved one
         }
@@ -66,22 +91,41 @@ class ErpSettingController extends Controller
             ErpCompanyMap::updateOrCreate(['erp_company_code' => $code], ['group_company_id' => $companyId ? (int) $companyId : null]);
         }
 
+        // The company (and plant) of each station code the fleet came with.
+        foreach ((array) ($data['stations'] ?? []) as $station => $choice) {
+            if (! preg_match('/^[A-Za-z0-9_\-]{1,15}$/', (string) $station)) {
+                continue;
+            }
+            $companyId = (int) ($choice['company'] ?? 0) ?: null;
+            $plantId = (int) ($choice['plant'] ?? 0) ?: null;
+            // A plant counts only when it belongs to the company chosen for the station.
+            if ($plantId && ! ($companyId && CompanyLocation::query()->whereKey($plantId)->where('group_company_id', $companyId)->exists())) {
+                $plantId = null;
+            }
+            ErpStationMap::updateOrCreate(['station_code' => (string) $station], ['group_company_id' => $companyId, 'company_location_id' => $plantId]);
+        }
+
         return redirect()->route('settings.erp')->with(ConstantHelper::SUCCESS, 'ERP settings saved.');
     }
 
-    private const RESOURCE_TITLES = ['customers' => 'Customers', 'projects' => 'Projects', 'mixes' => 'Mixes'];
+    private const RESOURCE_TITLES = ['customers' => 'Customers', 'projects' => 'Projects', 'mixes' => 'Mixes', 'truck-mixers' => 'Trucks', 'pumps' => 'Pumps'];
     private const ISSUES = [
         'ambiguous'          => 'More than one match, or the match is already linked to another ERP record',
         'code_name_differ'   => 'The code matches but the name is different',
         'company_not_chosen' => 'The company of this code is not chosen above',
+        'station_not_mapped' => 'The station of this unit has no company chosen above',
+        'field_not_chosen'   => 'The ERP field with the fleet number is not chosen above',
     ];
 
     /** What an ERP record of a resource can be linked to here: [id => "Name [code]"]. */
     private function localChoices(string $resource): array
     {
-        [, $model] = ErpRecord::LOCAL[$resource];
+        [, $model, $nameColumn] = ErpRecord::LOCAL[$resource];
+        if (in_array($resource, ErpRecord::FLEET, true)) {
+            return $model::withoutGlobalScopes()->whereNull('deleted_at')->orderBy($nameColumn)->pluck($nameColumn, 'id')->all();
+        }
 
-        return $model::query()->orderBy('name')->get(['id', 'name', 'code'])->mapWithKeys(fn ($r) => [$r->id => trim("{$r->name} [{$r->code}]")])->all();
+        return $model::query()->orderBy($nameColumn)->get(['id', $nameColumn . ' as name', 'code'])->mapWithKeys(fn ($r) => [$r->id => trim("{$r->name} [{$r->code}]")])->all();
     }
 
     /** The records the ERP gave, with what each is linked to: unlinked first, so they can be linked by hand. */
@@ -97,8 +141,8 @@ class ErpSettingController extends Controller
             ->orderByRaw('local_id is not null')->orderBy('erp_company_code')->orderBy('name');
         $rows = $query->paginate(50)->onEachSide(1)->withQueryString();
         $choices = $this->localChoices($resource);
-        [, $model] = ErpRecord::LOCAL[$resource];
-        $linkedNames = $model::query()->whereIn('id', $rows->pluck('local_id')->filter())->pluck('name', 'id')->all();
+        [, $model, $nameColumn] = ErpRecord::LOCAL[$resource];
+        $linkedNames = $model::withoutGlobalScopes()->whereIn('id', $rows->pluck('local_id')->filter())->pluck($nameColumn, 'id')->all();
         $counts = ErpRecord::where('resource', $resource)->live()->selectRaw('count(*) total, sum(local_id is not null) linked')->first();
         $gone = ErpRecord::where('resource', $resource)->whereNotNull('removed_at')->count();
         $titles = self::RESOURCE_TITLES;
@@ -114,7 +158,7 @@ class ErpSettingController extends Controller
         $data = $request->validate(['local' => ['required', 'string', 'max:400']]);
         $id = preg_match('/#(\d+)\s*$/', $data['local'], $m) ? (int) $m[1] : 0;
         [$type, $model] = ErpRecord::LOCAL[$erp->resource];
-        if (! $id || ! $model::query()->whereKey($id)->exists()) {
+        if (! $id || ! $model::withoutGlobalScopes()->whereKey($id)->exists()) {
             return back()->with(ConstantHelper::WARNING, 'Choose one from the list.');
         }
         $erp->forceFill(['local_type' => $type, 'local_id' => $id, 'link_source' => 'manual', 'issue' => null])->save();

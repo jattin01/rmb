@@ -127,7 +127,7 @@ class ErpMockData
                 'FA_FAM_ASSET_CODE' => $prefix . str_pad((string) $i, 4, '0', STR_PAD_LEFT),
                 'FA_FAM_ASSET_DESCRIPTION' => "Mock {$type} {$i}",
                 'FA_FAM_ASSET_ID' => (string) (7000 + $i),
-                'FA_FAM_REF_CODE' => null,
+                'FA_FAM_REF_CODE' => ($type === 'MIXER' ? 'MOCKTM-' : 'MOCKMP-') . (100 + $i),
                 'FA_FAM_PLATENO' => 'MOCK ' . (100 + $i),
                 'FA_AGM_GROUP_CODE' => 'G1',
                 'FA_ASGM_GROUP_CODE' => 'G1',

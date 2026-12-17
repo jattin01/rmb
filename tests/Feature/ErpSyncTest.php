@@ -355,7 +355,7 @@ class ErpSyncTest extends TestCase
         $this->actingAs($this->admin)->post(route('settings.erp.sync'))->assertRedirect(route('settings.erp'));
 
         $this->assertSame(620, ErpRecord::where('resource', 'customers')->count());
-        $this->actingAs($this->admin)->get(route('settings.erp'))->assertOk()->assertSee('Read customers, projects and mixes now')->assertSee('0 / 620')->assertSee('Last sync');
+        $this->actingAs($this->admin)->get(route('settings.erp'))->assertOk()->assertSee('Read from the ERP now')->assertSee('0 / 620')->assertSee('Last sync');
     }
 
     public function test_sync_now_without_a_key_calls_nothing(): void
