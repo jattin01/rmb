@@ -72,10 +72,14 @@ class LiveSchedulePageTest extends TestCase
         $trip->forceFill($fields)->save();
 
         gc_collect_cycles();
+        // What the page itself adds (about 56 MB), not what the tests before it left in the process: a full run already
+        // carries about 70 MB, so a limit on the whole peak fails as soon as any other test grows. The runaway this
+        // guards against is hundreds of MB.
+        $before = memory_get_usage(true);
         memory_reset_peak_usage();
         $this->page()->assertOk();
-        $peak = memory_get_peak_usage(true);
+        $grown = memory_get_peak_usage(true) - $before;
 
-        $this->assertLessThan(128 * 1048576, $peak, 'the page must not grow with the distance between actual and planned');
+        $this->assertLessThan(96 * 1048576, $grown, 'the page must not grow with the distance between actual and planned');
     }
 }

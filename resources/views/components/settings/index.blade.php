@@ -56,6 +56,16 @@
                             </div>
                         </div>
                         <div class = "col-md-3 text-center">
+                            <div class = "settings-block" data-url = "{{route('settings.erp')}}" onclick = "redirectToPage(this)">
+                                <div class = "settings-block-img">
+                                <img src = "{{asset('assets/img/locations_icon.svg')}}" />
+                                </div>
+                                <div>
+                                    ERP
+                                </div>
+                            </div>
+                        </div>
+                        <div class = "col-md-3 text-center">
                             <div class = "settings-block" data-url = "{{route('settings.companyLocations.index')}}" onclick = "redirectToPage(this)">
                                 <div class = "settings-block-img">
                                 <img src = "{{asset('assets/img/locations_icon.svg')}}" />

@@ -41,6 +41,14 @@ class RouteServiceProvider extends ServiceProvider
                 ->prefix('api/customer/v1')
                 ->group(base_path('routes/api_customer.php'));
 
+            // The mock ERP (config/erp.php): never in production.
+            if (config('erp.mock.enabled') && ! app()->environment('production')) {
+                Route::prefix('mock-erp/api/v1')
+                    ->group(function () {
+                        Route::get('{resource}', [\App\Http\Controllers\Erp\ErpMockController::class, 'index'])->name('erp.mock.index');
+                    });
+            }
+
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
         });

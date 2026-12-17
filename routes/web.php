@@ -272,6 +272,13 @@ Route::group(['middleware' => ['auth:web', 'admin']], function () {
             Route::delete('/units/{unit}/link', 'unlink')->whereNumber('unit')->name('settings.wialon.unlink');
         });
 
+        // ERP (RMB): the one connection (address, key), which company each ERP company code belongs to, and a test read.
+        Route::controller(\App\Http\Controllers\ErpSettingController::class)->prefix('erp')->group(function () {
+            Route::get('/', 'edit')->name('settings.erp');
+            Route::put('/', 'update')->name('settings.erp.update');
+            Route::post('/test', 'test')->name('settings.erp.test');
+        });
+
         //Batching Plant
         Route::controller(BatchingPlantController::class)->prefix('batching-plants')->group(function () {
             Route::get('/', 'index')->name(RouteConstantHelper::SETTINGS_BATCHING_PLANT_INDEX);
