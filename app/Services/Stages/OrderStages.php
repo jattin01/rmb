@@ -41,7 +41,9 @@ class OrderStages
         return ['order' => ['id' => (int) $order->id, 'orderNo' => $order->order_no],
             // The QC technician of the order: who it is, whether the customer asked for one, and who can be chosen.
             'qc' => ['required' => (bool) $order->is_technician_required, 'technicianId' => $order->qc_technician_id ? (int) $order->qc_technician_id : null,
-                'technicianName' => $assigned['name'] ?? ($order->qc_technician_id ? \App\Models\Driver::whereKey($order->qc_technician_id)->value('name') : null), 'technicians' => $technicians],
+                'technicianName' => $assigned['name'] ?? ($order->qc_technician_id ? \App\Models\Driver::whereKey($order->qc_technician_id)->value('name') : null), 'technicians' => $technicians,
+                // Every truck trip is complete: the technician can no longer be changed.
+                'locked' => \App\Services\DriverApp\QcAssignment::finished($order)],
             'serverTime' => ScheduleClock::now()->format('Y-m-d H:i:s'), 'jobs' => $jobs];
     }
 

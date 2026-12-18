@@ -761,8 +761,9 @@
         var options = '<option value="">Not assigned</option>' + qc.technicians.map(function (t) {
             return '<option value="' + t.id + '"' + (t.id === qc.technicianId ? ' selected' : '') + '>' + otEscape(t.name) + '</option>';
         }).join('');
-        if (!orderStagesData.canAssignQc) {
-            box.innerHTML = '<strong>QC technician:</strong> ' + (qc.technicianName ? otEscape(qc.technicianName) : '<span class="text-muted">not assigned yet</span>');
+        if (!orderStagesData.canAssignQc || qc.locked) {
+            box.innerHTML = '<strong>QC technician:</strong> ' + (qc.technicianName ? otEscape(qc.technicianName) : '<span class="text-muted">not assigned yet</span>')
+                + (qc.locked ? ' <span class="text-muted small">· the order is finished</span>' : '');
             return;
         }
         box.innerHTML = '<strong>QC technician:</strong> <select id="orderQcSelect" class="form-control d-inline-block" style="width: auto;">' + options + '</select> '

@@ -255,6 +255,37 @@ class DriverApiRolesTest extends TestCase
         $this->assertSame('Order taken off you', $notes()->latest('id')->first()->title);
     }
 
+    public function test_the_technician_of_a_finished_order_cannot_be_changed(): void
+    {
+        $order = \App\Models\LiveOrder::find($this->trip->order_id);
+        $order->forceFill(['qc_technician_id' => $this->tech->id])->save();
+        $service = app(\App\Services\DriverApp\QcAssignment::class);
+        $notes = fn () => \App\Models\DriverNotification::where('category', 'qc_assigned')->where('trip_id', $order->id);
+        $before = $notes()->count();
+        $this->assertFalse(\App\Services\DriverApp\QcAssignment::finished($order), 'the truck trip of this order is at its site inspection');
+        $this->assertFalse(app(\App\Services\Stages\OrderStages::class)->forOrder($order)['qc']['locked']);
+
+        // Every truck trip of the order is complete.
+        $at = \App\Helpers\ScheduleClock::now()->subHours(2);
+        $cols = [];
+        foreach (\App\Services\Stages\TripStages::STAGES as $stage) {
+            $cols["actual_{$stage}_start"] = $at->copy();
+            $cols["actual_{$stage}_end"] = $at->copy()->addMinutes(4);
+            $cols["actual_{$stage}_time"] = 4;
+            $at->addMinutes(5);
+        }
+        $this->trip->forceFill($cols)->save();
+        // The other trips of the copy are out of the way.
+        \App\Models\LiveOrderSchedule::where('order_id', $order->id)->where('id', '!=', $this->trip->id)->update(['status' => 'Inactive']);
+
+        $this->assertTrue(\App\Services\DriverApp\QcAssignment::finished($order));
+        $this->assertTrue(app(\App\Services\Stages\OrderStages::class)->forOrder($order)['qc']['locked']);
+        $this->assertSame('The order is finished: its QC technician can no longer be changed.', $service->assign($order, null));
+        $this->assertSame('The order is finished: its QC technician can no longer be changed.', $service->assign($order, $this->tech->id));
+        $this->assertSame($this->tech->id, (int) $order->fresh()->qc_technician_id, 'nothing changed');
+        $this->assertSame($before, $notes()->count(), 'nobody is told about an order that is finished');
+    }
+
     public function test_who_may_assign_a_technician_is_a_setting(): void
     {
         $manager = new \App\Models\User();

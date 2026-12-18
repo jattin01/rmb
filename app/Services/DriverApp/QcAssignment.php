@@ -29,6 +29,14 @@ class QcAssignment
             ->orderBy('name')->get(['id', 'name'])->map(fn ($d) => ['id' => (int) $d->id, 'name' => trim((string) $d->name)])->all();
     }
 
+    /** Every active truck trip of the order is complete: nothing is left for a technician to look after. */
+    public static function finished(LiveOrder $order): bool
+    {
+        $trips = \App\Models\LiveOrderSchedule::where('order_id', $order->id)->where('status', 'Active')->get();
+
+        return $trips->isNotEmpty() && $trips->every(fn ($t) => DriverTrips::currentStage($t) === DriverTrips::COMPLETED);
+    }
+
     /**
      * Gives the order to a technician (null: nobody). The new technician is told, and one who was taken off it too.
      *
@@ -36,6 +44,9 @@ class QcAssignment
      */
     public function assign(LiveOrder $order, ?int $technicianId): ?string
     {
+        if (self::finished($order)) {
+            return 'The order is finished: its QC technician can no longer be changed.';
+        }
         $technician = null;
         if ($technicianId) {
             $technician = Driver::where('user_role', DriverTrips::ROLE_QC)->where('status', 'Active')
