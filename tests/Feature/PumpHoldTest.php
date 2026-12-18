@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Helpers\ScheduleClock;
 use App\Models\Driver;
+use App\Models\DriverDevice;
+use App\Models\DriverNotification;
 use App\Models\DriverTransitMixer;
 use App\Models\LiveOrder;
 use App\Models\LiveOrderPumpSchedule;
@@ -12,6 +14,7 @@ use App\Models\LiveTripStageEvent;
 use App\Models\TransitMixer;
 use App\Models\User;
 use App\Services\CustomerApp\CustomerOrders;
+use App\Services\DriverApp\DriverPush;
 use App\Services\Stages\OrderStages;
 use App\Services\Stages\TripForecast;
 use App\Services\Stages\TripStages;
@@ -432,5 +435,72 @@ class PumpHoldTest extends TestCase
 
         $this->assertSame('running', $f['state']);
         $this->assertTrue($f['forecastPouringEnd']->gte($now), 'it cannot finish pouring before it starts, and it starts after now');
+    }
+
+    // ------------------------------------------------------------------ the driver is told
+
+    private function fakeFirebase(array &$seen): \Closure
+    {
+        return function () use (&$seen) {
+            return new class($seen) {
+                public function __construct(private array &$seen) {}
+
+                public function sendMulticast($message, $tokens)
+                {
+                    $this->seen = ['tokens' => $tokens, 'message' => $message->jsonSerialize()];
+
+                    return new class {
+                        public function validTokens(): array { return ['good-token']; }
+                        public function invalidTokens(): array { return []; }
+                        public function unknownTokens(): array { return []; }
+                    };
+                }
+            };
+        };
+    }
+
+    public function test_the_driver_is_told_by_notification_and_push_when_the_pump_install_ends(): void
+    {
+        $seen = [];
+        $this->app->instance(DriverPush::class, new DriverPush($this->fakeFirebase($seen)));
+        DriverDevice::where('driver_id', $this->driver->id)->delete();
+        DriverDevice::create(['driver_id' => $this->driver->id, 'token' => 'good-token', 'platform' => 'android', 'status' => 'Active']);
+        DriverNotification::where('driver_id', $this->driver->id)->delete();
+        $this->stages()->finish($this->trip, 'insp', $this->now->copy()->subMinutes(10), LiveTripStageEvent::DRIVER);
+        $this->assertSame(0, DriverNotification::where('driver_id', $this->driver->id)->where('category', 'pump_ready')->count(), 'nothing is said while the truck waits');
+
+        $this->installEnds(null, $this->now->copy()->subMinutes(2));
+
+        $note = DriverNotification::where('driver_id', $this->driver->id)->where('category', 'pump_ready')->first();
+        $this->assertNotNull($note);
+        $this->assertSame('truck', $note->trip_type);
+        $this->assertSame((int) $this->trip->id, (int) $note->trip_id);
+        $this->assertSame('Pump installed', $note->title);
+        $this->assertStringContainsString($this->trip->order_no, $note->body);
+        $this->assertSame('pump_ready', $seen['message']['data']['category']);
+        $this->assertSame((string) $this->trip->id, $seen['message']['data']['tripId']);
+        $this->assertSame('truck', $seen['message']['data']['tripType']);
+        $this->assertSame('Pump installed', $seen['message']['notification']['title']);
+    }
+
+    public function test_a_truck_that_was_not_waiting_gets_no_pump_message(): void
+    {
+        DriverNotification::where('driver_id', $this->driver->id)->delete();
+        $this->installEnds(null, $this->now->copy()->subMinutes(5));
+        $this->stages()->finish($this->trip, 'insp', $this->now->copy()->subMinutes(1), LiveTripStageEvent::DRIVER);
+
+        $this->assertSame('pouring', TripStages::current($this->trip()));
+        $this->assertSame(0, DriverNotification::where('driver_id', $this->driver->id)->where('category', 'pump_ready')->count());
+    }
+
+    public function test_the_notification_shows_in_the_driver_app_list(): void
+    {
+        DriverNotification::where('driver_id', $this->driver->id)->delete();
+        $this->stages()->finish($this->trip, 'insp', $this->now->copy()->subMinutes(10), LiveTripStageEvent::DRIVER);
+        $this->installEnds(null, $this->now->copy()->subMinutes(2));
+
+        $list = $this->getJson('/api/driver/v1/notifications', $this->auth)->assertOk()->json();
+
+        $this->assertContains('pump_ready', collect($list['notifications'] ?? $list['data'] ?? [])->pluck('category')->all());
     }
 }

@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  */
 class TripStages
 {
+    /** @var array<int, LiveOrderSchedule> trucks whose driver is told, after the update is saved, that the pump is installed */
+    private array $notices = [];
+
     /** The seven stages of a truck trip, in order. */
     public const STAGES = ['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'];
 
@@ -107,7 +110,7 @@ class TripStages
             throw new \InvalidArgumentException("Unknown stage {$stage}");
         }
 
-        return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages, $gapMinutes) {
+        $done = DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages, $gapMinutes) {
             $fresh = $trip::lockForUpdate()->find($trip->id);
             if (! $fresh) {
                 return false;
@@ -155,6 +158,9 @@ class TripStages
 
             return true;
         });
+        $this->sendNotices();
+
+        return $done;
     }
 
     /** A truck that has ended its site inspection and has not started pouring: it waits for the pump install. */
@@ -196,6 +202,7 @@ class TripStages
             if ($started) {
                 $released++;
                 $this->pumpFollowsTruck($started, 'start', Carbon::parse($started->actual_pouring_start));
+                $this->notices[] = $started;
             }
         }
 
@@ -283,7 +290,7 @@ class TripStages
             return 'Unknown stage.';
         }
 
-        return DB::transaction(function () use ($trip, $stage, $start, $end, $source, $note) {
+        $result = DB::transaction(function () use ($trip, $stage, $start, $end, $source, $note) {
             $fresh = $trip::lockForUpdate()->find($trip->id);
             if (! $fresh || ! $fresh->{"actual_{$stage}_start"}) {
                 return 'This stage has not started.';
@@ -312,6 +319,23 @@ class TripStages
 
             return null;
         });
+        $this->sendNotices();
+
+        return $result;
+    }
+
+    /** The drivers of the trucks that were released are told once the update is saved (a push is a network call: not while rows are locked). */
+    private function sendNotices(): void
+    {
+        $trucks = $this->notices;
+        $this->notices = [];
+        foreach ($trucks as $truck) {
+            try {
+                app(\App\Services\DriverApp\DriverNotifier::class)->pumpReady($truck);
+            } catch (\Throwable $e) {
+                report($e);   // the stage is saved; a notification that failed must not undo it
+            }
+        }
     }
 
     private function log(Model $trip, string $stage, string $kind, Carbon $at, string $source, bool $applied, ?string $note, ?float $lat, ?float $lng): void

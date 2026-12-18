@@ -57,6 +57,16 @@ class DriverNotifier
         return $written + $this->cancelled($today) + $this->qcNeeded();
     }
 
+    /** The driver of a truck that was waiting for the pump is told that the pump is installed and pouring has started. */
+    public function pumpReady(\App\Models\LiveOrderSchedule $trip): void
+    {
+        if (! $trip->driver_id) {
+            return;
+        }
+        $this->write((int) $trip->driver_id, DriverTrips::TRUCK, (int) $trip->getKey(), 'pump_ready', 'Pump installed',
+            'Order ' . $trip->order_no . ' · ' . strtolower(DriverTrips::tripName($trip)) . ': the pump is installed. Pouring has started.', ['orderId' => (int) $trip->order_id]);
+    }
+
     /** The technician is told that an order was given to him, or taken off him. */
     public function qcAssignment(int $driverId, \App\Models\LiveOrder $order, bool $assigned): void
     {

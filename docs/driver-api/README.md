@@ -102,7 +102,7 @@ Details of every call: the Swagger console.
 
 ## 6. Notifications and push
 
-- The list: `GET notifications` (`unread` badge in `home`). Categories: `trip_assigned` (a new trip), `trip_changed` (time, truck or driver changed), `trip_cancelled`. They are written every minute.
+- The list: `GET notifications` (`unread` badge in `home`). Categories: `trip_assigned` (a new trip), `trip_changed` (time, truck or driver changed), `trip_cancelled`, `pump_ready` (a truck that was waiting for the pump: the pump is installed and pouring has started; `tripType` `truck`, `tripId` is the truck trip; refresh `trips/{id}`). They are written every minute.
 - **Push (FCM)** goes to the phones registered with `auth/verify-otp` (`device.token`) or `POST devices`. The push has a title and body and a **data** payload: `category`, `tripType` (`truck` | `pump`), `tripId`. On a push, refresh `home` / `trips/{id}`.
 - A token that FCM reports as invalid is switched off on the server; send it again with `POST devices` when the app gets a new token.
 
