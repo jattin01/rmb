@@ -22,6 +22,7 @@ class OrderStages
     public const LABELS = [
         'loading' => 'Loading', 'qc' => 'Plant QC', 'travel' => 'Outbound travel', 'insp' => 'Site QC (inspection)',
         'install' => 'Pump installation', 'pouring' => 'Pouring', 'cleaning' => 'Cleaning', 'return' => 'Return',
+        'waiting_pump' => 'Waiting for the pump',
     ];
 
     public function __construct(private TripStages $stages) {}
@@ -66,9 +67,6 @@ class OrderStages
                 return $this->stages->start($job, $at, $source) ? null : 'This trip has already started.';
             case 'finish':
                 $stage = (string) ($in['stage'] ?? '');
-                if (($hold = TripStages::pumpHold($job, $stage)) !== null && TripStages::current($job) === $stage) {
-                    return $hold . ' Record the pump install first.';
-                }
 
                 return $this->stages->finish($job, $stage, $at, $source) ? null : 'That stage is not the current one, or it is already recorded.';
             case 'correct':
@@ -153,6 +151,7 @@ class OrderStages
     {
         $type = TripStages::typeOf($job);
         $current = TripStages::current($job);
+        $waiting = TripStages::waitingForPump($job);
         $keys = TripStages::stagesOf($job);
         $sources = LiveTripStageEvent::where('trip_type', $type)->where('trip_id', $job->id)->where('applied', true)->orderBy('id')->get()
             ->groupBy('stage')->map(fn ($events) => ['start' => $events->where('kind', 'start')->last()?->source, 'end' => $events->where('kind', 'end')->last()?->source]);
@@ -180,7 +179,9 @@ class OrderStages
             'type' => $type, 'id' => (int) $job->id, 'trip' => (int) $job->trip,
             'name' => $type === 'pump' ? (string) $job->pump : (string) $job->transit_mixer,
             'cleaningPlace' => TripStages::cleaningPlace($job), 'current' => $current, 'canStart' => ! $started,
-            'done' => ! $current && $started,
+            // A truck that ended its site inspection and waits for the pump install: not done, pouring has not started.
+            'waiting' => $waiting,
+            'done' => ! $current && $started && ! $waiting,
             'stages' => $stages,
         ];
     }

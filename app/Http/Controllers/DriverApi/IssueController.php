@@ -34,7 +34,7 @@ class IssueController extends Controller
 
     /** The name the Optimizer's own screens give to the stage a rejection was reported in. */
     private const ACTIVITY = [
-        'travel' => ConstantHelper::ON_SITE_TRAVEL, 'insp' => ConstantHelper::ON_SITE_INSP,
+        'travel' => ConstantHelper::ON_SITE_TRAVEL, 'insp' => ConstantHelper::ON_SITE_INSP, 'waiting_for_pump' => ConstantHelper::ON_SITE_INSP,
         'pouring' => ConstantHelper::POURING, 'cleaning' => 'Cleaning at Site',
     ];
 

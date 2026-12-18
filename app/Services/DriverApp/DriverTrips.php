@@ -37,6 +37,8 @@ class DriverTrips
 
     public const NOT_STARTED = 'not_started';
     public const COMPLETED = 'completed';
+    /** A truck that ended its site inspection while the pump of its order is not installed: pouring has not started. */
+    public const WAITING_FOR_PUMP = 'waiting_for_pump';
 
     public static function modelFor(string $type): string
     {
@@ -173,6 +175,9 @@ class DriverTrips
         $stages = self::stagesOf($trip);
         if (! $trip->{'actual_' . $stages[0] . '_start'}) {
             return self::NOT_STARTED;
+        }
+        if (TripStages::waitingForPump($trip)) {
+            return self::WAITING_FOR_PUMP;
         }
         foreach ($stages as $stage) {
             if ($trip->{'actual_' . $stage . '_end'} === null) {
@@ -365,6 +370,8 @@ class DriverTrips
                     ];
                 }
             }
+        } elseif ($stage === self::WAITING_FOR_PUMP) {
+            $a = ['kind' => 'none', 'label' => 'Waiting for the pump to be installed', 'stage' => $stage];
         } else {
             $label = $this->stageTexts($type, $stage, $trip, null)[1];
             $a = ['kind' => 'finish_stage', 'label' => $label, 'stage' => $stage];
@@ -374,7 +381,7 @@ class DriverTrips
         $enabled = $a['kind'] !== 'none';
 
         // A stage another login records (the QC technician): no button, the app shows who it waits for.
-        $waitingFor = null;
+        $waitingFor = $stage === self::WAITING_FOR_PUMP ? 'pump' : null;
         if ($driver && $enabled) {
             $due = $a['stage'] ?? $stage;
             if (! self::owns($driver, $due, $trip)) {
@@ -382,13 +389,6 @@ class DriverTrips
                 $a = ['kind' => 'none', 'label' => 'Waiting for ' . (config('driver_app.role_labels.' . $waitingFor) ?? 'Dispatch'), 'stage' => $due];
                 $enabled = false;
             }
-        }
-
-        // A truck at its site inspection waits for the pump to be installed: no button, the app shows what it waits for.
-        if ($enabled && $a['kind'] === 'finish_stage' && TripStages::pumpHold($trip, $a['stage']) !== null) {
-            $waitingFor = 'pump';
-            $a = ['kind' => 'none', 'label' => 'Waiting for the pump to be installed', 'stage' => $a['stage']];
-            $enabled = false;
         }
 
         return $a + [
@@ -498,13 +498,12 @@ class DriverTrips
             throw new DriverAppException($trip->driver_response === 'declined' ? 'TRIP_DECLINED' : 'TRIP_NOT_STARTED',
                 $trip->driver_response === 'declined' ? 'You declined this trip.' : 'Start the trip first.', 409);
         }
+        if ($current === self::WAITING_FOR_PUMP) {
+            throw new DriverAppException('WAITING_FOR_PUMP', TripStages::PUMP_HOLD_MESSAGE, 409, ['stage' => $stage]);
+        }
         if ($current !== $stage) {
             $label = $this->stageTexts(self::typeOf($trip), $current, $trip, null)[0];
             throw new DriverAppException('STAGE_MISMATCH', 'This trip is at "' . $label . '". Refresh the trip.', 409, ['currentStage' => $current]);
-        }
-
-        if (($hold = TripStages::pumpHold($trip, $stage)) !== null) {
-            throw new DriverAppException('WAITING_FOR_PUMP', $hold, 409, ['stage' => $stage]);
         }
 
         $this->stages->finish($trip, $stage, $at, LiveTripStageEvent::DRIVER, $lat, $lng);
@@ -545,6 +544,9 @@ class DriverTrips
     /** [label, action text] of a stage for this vehicle type; a trip cleaned at the plant says so. */
     private function stageTexts(string $type, string $key, Model $trip, ?array $returnTo): array
     {
+        if ($key === self::WAITING_FOR_PUMP) {
+            return ['Waiting for the pump', 'Waiting'];
+        }
         [$label, $action] = config("driver_app.stages.{$type}.{$key}") ?? [$key, $key];
 
         if ($type === self::TRUCK && TripStages::cleaningPlace($trip) === 'plant') {
@@ -568,6 +570,7 @@ class DriverTrips
             'label' => match ($stage) {
                 self::NOT_STARTED => 'Not started',
                 self::COMPLETED   => 'Completed',
+                self::WAITING_FOR_PUMP => 'Waiting for the pump',
                 default           => $this->stageTexts($type, $stage, $trip, null)[0],
             },
         ];

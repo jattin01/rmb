@@ -63,13 +63,14 @@ class TripStages
 
     /**
      * A truck cannot start pouring before the pump of its order is installed. The site inspection is the stage right before
-     * pouring (finishing it starts pouring), so it cannot be finished until then. The trip stays at the inspection, which is
-     * where a truck waiting for its pump is.
+     * pouring (finishing it starts pouring): it can end, but pouring does not start while this answers a message. The truck
+     * is then waiting for the pump, and pouring starts when the pump install ends (releaseWaiting).
      *
      * Which pump: the one this trip is booked on when the trip says so (pump_id and pump_trip), else any active pump job of the
-     * order (the trips are not tied to a pump job one by one). An order with no pump job has nothing to wait for.
+     * order: trucks are not tied to a pump on the site, a truck pours into whichever pump of its order is ready. So with
+     * several pumps, one installed pump is enough. An order with no pump job has nothing to wait for.
      *
-     * @return string|null why the stage cannot be finished yet, null when it can
+     * @return string|null why pouring cannot start after this stage yet, null when it can
      */
     public static function pumpHold(Model $trip, string $stage): ?string
     {
@@ -96,7 +97,7 @@ class TripStages
         return self::PUMP_HOLD_MESSAGE;
     }
 
-    public const PUMP_HOLD_MESSAGE = 'The pump is not installed yet. Pouring starts after the pump install is complete.';
+    public const PUMP_HOLD_MESSAGE = 'The pump is not installed yet. Pouring starts when the pump install is complete.';
 
     /** @return bool true when the stage was finished by this call */
     public function finish(Model $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null, int $gapMinutes = 1): bool
@@ -104,14 +105,6 @@ class TripStages
         $stages = self::stagesOf($trip);
         if (! in_array($stage, $stages, true)) {
             throw new \InvalidArgumentException("Unknown stage {$stage}");
-        }
-        if (($hold = self::pumpHold($trip, $stage)) !== null) {
-            // The GPS check runs every half minute: it asks again, and the log is not filled with the same refusal.
-            if ($source !== LiveTripStageEvent::GPS) {
-                $this->log($trip, $stage, 'end', $at, $source, false, $hold, $lat, $lng);
-            }
-
-            return false;
         }
 
         return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages, $gapMinutes) {
@@ -128,18 +121,22 @@ class TripStages
 
             $start = Carbon::parse($fresh->{"actual_{$stage}_start"});
             $end = $at->copy()->min(ScheduleClock::now())->max($start);
+            // A truck that ends its site inspection while the pump of its order is not installed does not start pouring: it waits.
+            $hold = self::pumpHold($fresh, $stage);
             $fresh->{"actual_{$stage}_end"} = $end;
             $fresh->{"actual_{$stage}_time"} = $start->diffInMinutes($end);
-            $this->log($fresh, $stage, 'end', $end, $source, true, $note, $lat, $lng);
+            $this->log($fresh, $stage, 'end', $end, $source, true, $note ?: ($hold !== null ? 'The pump is not installed yet: pouring starts when it is.' : null), $lat, $lng);
 
             $next = $stages[array_search($stage, $stages, true) + 1] ?? null;
-            if ($next) {
+            $pourStarted = null;
+            if ($next && $hold === null) {
                 $nextStart = $end->copy()->addMinutes($gapMinutes);   // a minute, as the driver app does; none when a truck closes two stages at once
                 $fresh->{"actual_{$next}_start"} = $nextStart;
                 if ($next === 'pouring') {
                     $fresh->actual_delivery_start = $nextStart;
                     if ($fresh instanceof LiveOrderSchedule) {
                         $fresh->actual_deviation = $nextStart->diffInMinutes(Carbon::parse($fresh->planned_pouring_start));
+                        $pourStarted = $nextStart;
                     }
                 }
                 $this->log($fresh, $next, 'start', $nextStart, $source, true, null, $lat, $lng);
@@ -147,8 +144,107 @@ class TripStages
             $fresh->save();
             $trip->setRawAttributes($fresh->getAttributes(), true);
 
+            // What this update means for the other jobs of the order.
+            if ($fresh instanceof LiveOrderPumpSchedule && $stage === 'install') {
+                $this->releaseWaiting($fresh, $end, $source);
+            } elseif ($fresh instanceof LiveOrderSchedule && $pourStarted) {
+                $this->pumpFollowsTruck($fresh, 'start', $pourStarted);
+            } elseif ($fresh instanceof LiveOrderSchedule && $stage === 'pouring') {
+                $this->pumpFollowsTruck($fresh, 'end', $end);
+            }
+
             return true;
         });
+    }
+
+    /** A truck that has ended its site inspection and has not started pouring: it waits for the pump install. */
+    public static function waitingForPump(Model $trip): bool
+    {
+        return $trip instanceof LiveOrderSchedule && $trip->actual_insp_end !== null && $trip->actual_pouring_start === null;
+    }
+
+    /**
+     * The pump install of an order has ended: the trucks of the order that are waiting for it start pouring now, at the end of
+     * the install (a minute after, as every stage starts after the one before) or the end of their own site inspection if that
+     * was later. A truck booked on another pump of the order (pump_id and pump_trip) keeps waiting for its own.
+     *
+     * @return int how many trucks started pouring
+     */
+    public function releaseWaiting(LiveOrderPumpSchedule $job, Carbon $installEnd, string $source): int
+    {
+        $released = 0;
+        $waiting = LiveOrderSchedule::where('order_id', $job->order_id)->where('status', 'Active')->whereNotNull('actual_insp_end')->whereNull('actual_pouring_start')->orderBy('trip')->get();
+        foreach ($waiting as $candidate) {
+            if (self::pumpHold($candidate, 'insp') !== null) {
+                continue;
+            }
+            $started = DB::transaction(function () use ($candidate, $installEnd, $source) {
+                $fresh = LiveOrderSchedule::lockForUpdate()->find($candidate->id);
+                if (! $fresh || $fresh->actual_pouring_start !== null || $fresh->actual_insp_end === null) {
+                    return null;
+                }
+                $inspEnd = Carbon::parse($fresh->actual_insp_end);
+                $start = $inspEnd->copy()->addMinute()->max($installEnd->copy()->addMinute())->min(ScheduleClock::now())->max($inspEnd);
+                $fresh->actual_pouring_start = $start;
+                $fresh->actual_delivery_start = $start;
+                $fresh->actual_deviation = $start->diffInMinutes(Carbon::parse($fresh->planned_pouring_start));
+                $this->log($fresh, 'pouring', 'start', $start, $source, true, 'The pump is installed.', null, null);
+                $fresh->save();
+
+                return $fresh;
+            });
+            if ($started) {
+                $released++;
+                $this->pumpFollowsTruck($started, 'start', Carbon::parse($started->actual_pouring_start));
+            }
+        }
+
+        return $released;
+    }
+
+    /**
+     * The pumps of an order pour when its trucks pour, so nobody has to tap it on the pump:
+     *   start: with the first truck that pours, a pump that is already pouring (it began when its install ended) gets that start;
+     *   end:   when the last truck of the order has finished pouring, the pumps that are pouring finish pouring.
+     * A pump pouring stage someone has already recorded is left as it is (the first update stays). With several pumps all of
+     * them follow the order's trucks, because the trucks are not tied to one pump.
+     */
+    private function pumpFollowsTruck(LiveOrderSchedule $truck, string $kind, Carbon $at): void
+    {
+        $jobs = LiveOrderPumpSchedule::where('order_id', $truck->order_id)->where('status', 'Active')->get();
+        if ($jobs->isEmpty()) {
+            return;
+        }
+
+        if ($kind === 'start') {
+            $earlier = LiveOrderSchedule::where('order_id', $truck->order_id)->where('status', 'Active')->where('id', '!=', $truck->id)
+                ->whereNotNull('actual_pouring_start')->where('actual_pouring_start', '<', $at)->exists();
+            if ($earlier) {
+                return;
+            }
+            foreach ($jobs as $job) {
+                if (self::current($job) !== 'pouring' || Carbon::parse($job->actual_pouring_start)->gte($at)) {
+                    continue;
+                }
+                $job->actual_pouring_start = $at;
+                $job->actual_delivery_start = $at;
+                $job->save();
+                $this->log($job, 'pouring', 'start', $at, LiveTripStageEvent::AUTO, true, 'Pouring started with the first truck.', null, null);
+            }
+
+            return;
+        }
+
+        $open = LiveOrderSchedule::where('order_id', $truck->order_id)->where('status', 'Active')->whereNull('actual_pouring_end')->exists();
+        if ($open) {
+            return;
+        }
+        $last = Carbon::parse(LiveOrderSchedule::where('order_id', $truck->order_id)->where('status', 'Active')->max('actual_pouring_end'));
+        foreach ($jobs as $job) {
+            if (self::current($job) === 'pouring') {
+                $this->finish($job, 'pouring', $last, LiveTripStageEvent::AUTO, null, null, 'Pouring ended with the last truck.');
+            }
+        }
     }
 
     /** Starts the first stage of a trip that has not started (truck: loading, pump: qc). @return bool true when it was started by this call */
@@ -210,6 +306,9 @@ class TripStages
             }
             $fresh->save();
             $trip->setRawAttributes($fresh->getAttributes(), true);
+            if ($fresh instanceof LiveOrderPumpSchedule && $stage === 'install' && $newEnd) {
+                $this->releaseWaiting($fresh, $newEnd, $source);
+            }
 
             return null;
         });

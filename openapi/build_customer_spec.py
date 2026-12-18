@@ -101,7 +101,7 @@ SCHEMAS = {
         'paymentStatus': s(enum=['not_required']), 'isDraft': s('boolean'), 'trucks': s('integer'), 'pump': s('boolean'),
     }),
     'Stage': obj({
-        'code': s(description='not_started, loading, qc, travel, insp, pouring, cleaning, return, waiting, completed; a pump: pump_qc ... pump_return.'),
+        'code': s(description='not_started, loading, qc, travel, insp, waiting_pump (the truck finished the site inspection and waits for the pump install), pouring, cleaning, return, waiting, completed; a pump: pump_qc ... pump_return.'),
         'label': s(description='What to show the customer.'), 'progress': s('integer', description='0-100.'),
     }),
     'StageRow': obj({

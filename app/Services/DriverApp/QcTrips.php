@@ -125,8 +125,7 @@ class QcTrips
         $required = $this->requiredReadings($type, $stage);
 
         return $detail + ['qc' => [
-            // A truck waiting for its pump cannot be passed yet: the technician is expected there, but has nothing to record.
-            'canAct'           => $this->waitingForMe($driver, $trip) && ($stage === DriverTrips::NOT_STARTED || \App\Services\Stages\TripStages::pumpHold($trip, $stage) === null),
+            'canAct'           => $this->waitingForMe($driver, $trip),
             'myStages'         => DriverTrips::ownedStages($driver),
             'currentStage'     => $stage,
             'requiredReadings' => $required,

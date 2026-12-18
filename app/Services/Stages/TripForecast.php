@@ -168,6 +168,7 @@ class TripForecast
             ->where('source', LiveTripStageEvent::AUTO)->pluck('stage')->all() : [];
         $stages = TripStages::stagesOf($trip);
         $current = TripStages::current($trip);
+        $waiting = TripStages::waitingForPump($trip);   // site inspection done, the pump is not installed: pouring cannot start before now
         $overruns = [];
         $end = null;       // end of the previous stage on the forecast timeline
         $timeline = [];
@@ -194,6 +195,9 @@ class TripForecast
             } else {
                 // Still to come: starts after the previous stage; the first stage of a trip that has not started starts at its planned time, or now when that has passed.
                 $start = $end ? $end->copy()->addMinute() : Carbon::parse($trip->{"planned_{$s}_start"})->max($now);
+                if ($s === 'pouring' && $waiting) {
+                    $start = $start->max($now);
+                }
                 if ($s === 'pouring' && $pourFreeAt && $start->lt($pourFreeAt)) {
                     $start = $pourFreeAt->copy();   // waits for the truck before it to finish pouring
                 }
@@ -205,7 +209,7 @@ class TripForecast
         $last = end($stages);
         $plannedFinish = Carbon::parse($trip->{"planned_{$last}_end"});
         $forecastFinish = $timeline[$last][1];
-        $state = ! $started ? ($now->gt(Carbon::parse($trip->planned_loading_start)) ? 'late_to_start' : 'not_started') : ($current ? 'running' : 'done');
+        $state = ! $started ? ($now->gt(Carbon::parse($trip->planned_loading_start)) ? 'late_to_start' : 'not_started') : ($current || $waiting ? 'running' : 'done');
 
         return [
             'trip' => (int) $trip->trip, 'started' => $started, 'state' => $state, 'overruns' => $overruns,

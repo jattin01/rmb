@@ -835,6 +835,9 @@
             if (s.state === 'current') {
                 action = '<input type="datetime-local" id="osAt_' + s.key + '" class="form-control d-inline-block" style="width: auto;" value="' + osNow() + '"> <button class="btn btn-success btn-sm" onclick="osSend(\'finish\', \'' + s.key + '\')">Finish</button> ';
             }
+            if (job.waiting && s.key === 'pouring') {
+                action = '<span class="text-muted small">Waiting for the pump install. Pouring starts when it ends.</span>';
+            }
             if (s.state !== 'pending') {
                 action += '<button class="btn export-btn btn-sm" onclick="osEdit(\'' + s.key + '\')">Edit times</button>';
             }
@@ -848,7 +851,7 @@
                 if (r.remarks) { parts.push(otEscape(r.remarks)); }
                 readings = '<div class="small text-muted">QC' + (r.recordedBy ? ' (' + otEscape(r.recordedBy) + ')' : '') + ': ' + parts.join(' · ') + '</div>';
             }
-            return '<tr><td><strong>' + otEscape(s.label) + '</strong>' + (s.state === 'current' ? ' <span class="text-muted small">· now</span>' : '') + readings + '</td>'
+            return '<tr><td><strong>' + otEscape(s.label) + '</strong>' + (s.state === 'current' ? ' <span class="text-muted small">· now</span>' : '') + (job.waiting && s.key === 'pouring' ? ' <span class="text-muted small">· waiting for the pump</span>' : '') + readings + '</td>'
                 + '<td>' + (s.plannedStart ? s.plannedStart.slice(11) + ' - ' + (s.plannedEnd || '').slice(11) : '-') + '</td>'
                 + '<td>' + actual + '</td>'
                 + '<td>' + (s.source ? otEscape(OS_SOURCES[s.source] || s.source) : '-') + '</td>'

@@ -223,6 +223,11 @@ class LiveOrderHelper
             $cursor = $to;
         }
 
+        // Site inspection done and pouring not started: the truck waits for the pump install.
+        if (! $running && ! $actualEnd && ! empty($v['actual_insp_end']) && empty($v['actual_pouring_start'])) {
+            $running = 'waiting_pump';
+        }
+
         $startDiff = $actualStart ? (int) $plannedStart->diffInMinutes($actualStart, false) : ($now->gt($plannedStart) ? (int) $plannedStart->diffInMinutes($now, false) : null);
         $endDiff = $actualEnd ? (int) $plannedEnd->diffInMinutes($actualEnd, false) : null;
         $arrow = fn (?int $m) => $m === null ? '' : ($m > $tolerance ? '▲ ' . $minutes($m) . ' late' : ($m < -$tolerance ? '▼ ' . $minutes($m) . ' early' : 'on time'));

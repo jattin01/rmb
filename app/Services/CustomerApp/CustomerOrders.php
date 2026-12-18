@@ -234,6 +234,11 @@ class CustomerOrders
         if ($trip->{"actual_{$last}_end"}) {
             return ['code' => 'completed', 'label' => $type === 'pump' ? 'Pump job complete' : 'Trip complete', 'progress' => 100];
         }
+        if (TripStages::waitingForPump($trip)) {
+            $done = collect($stages)->filter(fn ($s) => $trip->{"actual_{$s}_end"})->count();
+
+            return ['code' => 'waiting_pump', 'label' => 'Waiting for the pump', 'progress' => (int) round($done / count($stages) * 100)];
+        }
         $current = TripStages::current($trip);
         if (! $current) {
             return ['code' => $trip->{"actual_{$first}_start"} ? 'waiting' : 'not_started', 'label' => $trip->{"actual_{$first}_start"} ? 'Next step starting' : 'Not started yet', 'progress' => 0];
