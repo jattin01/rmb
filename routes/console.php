@@ -72,14 +72,23 @@ Artisan::command('erp:sync {resource?* : customers, projects or mixes (all when 
 | ERP acceptance: the 20 checks of section 15 of RMB's integration document, against the ERP in Settings > ERP (or the mock).
 | Read-only. --no-network skips DNS, TCP 443 and TLS; --rate also sends 65 requests in a minute to see the 429.
 */
-Artisan::command('erp:check {--no-network : Skip the DNS, TCP and TLS checks} {--rate : Also check the rate limit (65 requests in a minute)}', function () {
-    $settings = \App\Models\ErpSetting::current();
-    if (! $settings->hasKey()) {
-        $this->error('The ERP key is not saved in Settings > ERP.');
+Artisan::command('erp:check {--no-network : Skip the DNS, TCP and TLS checks} {--rate : Also check the rate limit (65 requests in a minute)} {--mock : Run against the mock ERP (no key needed, not in production)}', function () {
+    if ($this->option('mock')) {
+        if (app()->environment('production')) {
+            $this->error('Not in production.');
 
-        return 1;
+            return 1;
+        }
+        $rows = (new \App\Services\Erp\ErpAcceptance(\App\Services\Erp\ErpMock::client(), \App\Services\Erp\ErpMock::URL))->run(false, (bool) $this->option('rate'));
+    } else {
+        $settings = \App\Models\ErpSetting::current();
+        if (! $settings->hasKey()) {
+            $this->error('The ERP key is not saved in Settings > ERP.');
+
+            return 1;
+        }
+        $rows = (new \App\Services\Erp\ErpAcceptance(\App\Services\Erp\ErpClient::forSettings($settings), $settings->baseUrl()))->run(! $this->option('no-network'), (bool) $this->option('rate'));
     }
-    $rows = (new \App\Services\Erp\ErpAcceptance(\App\Services\Erp\ErpClient::forSettings($settings), $settings->baseUrl()))->run(! $this->option('no-network'), (bool) $this->option('rate'));
     $this->table(['No', 'Test', 'Expected', 'Result', 'What was seen'], array_map(fn ($r) => [$r['no'], $r['test'], $r['expected'], $r['status'], $r['detail']], $rows));
     $failed = collect($rows)->where('status', 'FAIL')->count();
     $this->line(collect($rows)->where('status', 'PASS')->count() . ' passed, ' . $failed . ' failed, ' . collect($rows)->where('status', 'SKIP')->count() . ' skipped.');
@@ -133,15 +142,25 @@ Artisan::command('erp:mock-sync {--clear : Remove the ERP records instead}', fun
 | ERP: a read-only look at what the ERP really gives (counts per company, status values, stations of the fleet, contacts, what matches
 | ours, whether only changed records can be read). Run it once the key is saved. Writes nothing here, sends nothing to the ERP.
 */
-Artisan::command('erp:explore', function () {
-    $settings = \App\Models\ErpSetting::current();
-    if (! $settings->hasKey()) {
-        $this->error('The ERP key is not saved in Settings > ERP.');
+Artisan::command('erp:explore {--mock : Look at the mock ERP (no key needed, not in production)}', function () {
+    if ($this->option('mock')) {
+        if (app()->environment('production')) {
+            $this->error('Not in production.');
 
-        return 1;
+            return 1;
+        }
+        $client = \App\Services\Erp\ErpMock::client();
+    } else {
+        $settings = \App\Models\ErpSetting::current();
+        if (! $settings->hasKey()) {
+            $this->error('The ERP key is not saved in Settings > ERP.');
+
+            return 1;
+        }
+        $client = \App\Services\Erp\ErpClient::forSettings($settings);
     }
     try {
-        $sections = (new \App\Services\Erp\ErpExplore(\App\Services\Erp\ErpClient::forSettings($settings)))->run();
+        $sections = (new \App\Services\Erp\ErpExplore($client))->run();
     } catch (\App\Services\Erp\ErpException $e) {
         $this->error($e->getMessage());
 

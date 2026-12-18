@@ -179,4 +179,15 @@ class ErpAcceptanceTest extends TestCase
         $this->assertStringContainsString('How many ERP records match one of ours', Artisan::output());
         $this->assertStringNotContainsString(self::KEY, Artisan::output());
     }
+
+    public function test_the_mock_option_runs_the_checks_and_the_look_without_a_key(): void
+    {
+        DB::table('erp_settings')->delete();
+        config(['erp.api_key' => null]);
+
+        $this->assertSame(0, Artisan::call('erp:check', ['--mock' => true]));
+        $this->assertStringContainsString('16 passed, 0 failed, 4 skipped', Artisan::output());
+        $this->assertSame(0, Artisan::call('erp:explore', ['--mock' => true]));
+        $this->assertStringContainsString('customers', Artisan::output());
+    }
 }
