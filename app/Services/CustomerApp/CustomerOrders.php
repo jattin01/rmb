@@ -188,6 +188,7 @@ class CustomerOrders
     public function detail(LiveOrder $order): array
     {
         $trips = LiveOrderSchedule::where('order_id', $order->id)->where('status', ConstantHelper::ACTIVE)->orderBy('trip')->get();
+        $jobs = LiveOrderPumpSchedule::where('order_id', $order->id)->where('status', ConstantHelper::ACTIVE)->orderBy('trip')->get();
         $state = $this->state($order, $trips);
         $forecast = $state === self::CANCELLED ? null : $this->forecastOf($order);
 
@@ -199,7 +200,8 @@ class CustomerOrders
             'technicianRequired' => (bool) $order->is_technician_required,
             'nextScreen'       => 'orderDetail',
             'forecast'         => $forecast,
-            'stages'           => $trips->map(fn ($t) => $this->tripSummary($t))->values()->all(),
+            // Every truck trip, then every pump job of the order (type `truck` | `pump`, the pump has its own seven stages).
+            'stages'           => $trips->concat($jobs)->map(fn ($t) => $this->tripSummary($t))->values()->all(),
         ];
     }
 

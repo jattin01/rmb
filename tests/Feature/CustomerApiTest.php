@@ -191,10 +191,35 @@ class CustomerApiTest extends TestCase
         $this->assertSame('Scheduled', $d['statusLabel']);
         $this->assertSame($this->order->project, $d['project']['name']);
         $this->assertSame('not_started', $d['forecast']['status']);
-        $this->assertCount(count($this->trips), $d['stages']);
+        $this->assertCount(count($this->trips), array_filter($d['stages'], fn ($s) => $s['type'] === 'truck'));
         $stages = $d['stages'][0]['stages'];
         $this->assertSame(['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'], array_column($stages, 'key'));
         $this->assertSame('pending', $stages[0]['state']);
+    }
+
+    public function test_the_pump_job_of_the_order_is_in_the_details_after_its_trucks(): void
+    {
+        $source = \App\Models\LiveOrderPumpSchedule::latest('id')->first();
+        if (! $source) {
+            $this->markTestSkipped('Needs a pump job in the local database copy.');
+        }
+        \App\Models\LiveOrderPumpSchedule::where('order_id', $this->order->id)->update(['status' => 'Inactive']);
+        $job = $source->replicate();
+        $job->forceFill(['order_id' => $this->order->id, 'status' => 'Active', 'trip' => 1, 'pump' => 'TEST-PUMP-X'])->save();
+
+        $d = $this->getJson($this->url('orders/' . $this->order->id), $this->headers())->assertOk()->json();
+
+        $types = array_column($d['stages'], 'type');
+        $this->assertSame(array_merge(array_fill(0, count($this->trips), 'truck'), ['pump']), $types, 'the trucks first, then the pump');
+        $pump = end($d['stages']);
+        $this->assertSame('TEST-PUMP-X', $pump['vehicle']['number']);
+        $this->assertSame(['qc', 'travel', 'insp', 'install', 'pouring', 'cleaning', 'return'], array_column($pump['stages'], 'key'));
+        $this->assertNull($pump['quantityM3']);
+
+        // An inactive pump job is not shown.
+        \App\Models\LiveOrderPumpSchedule::whereKey($job->id)->update(['status' => 'Inactive']);
+        $again = $this->getJson($this->url('orders/' . $this->order->id), $this->headers())->assertOk()->json();
+        $this->assertNotContains('pump', array_column($again['stages'], 'type'));
     }
 
     public function test_the_tabs_follow_the_state_of_the_order(): void

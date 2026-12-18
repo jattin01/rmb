@@ -47,7 +47,7 @@ What stays is in the next section.
 | Keep signed in | `POST auth/refresh` | new tokens (the refresh token works once) |
 | Home | `GET home` | `userName`, `companyName`, `activeOrders` (cards), `unreadNotifications` |
 | My orders | `GET orders?status=today\|upcoming\|active\|completed\|cancelled\|all&query=&page=&pageSize=` | order cards |
-| Order details | `GET orders/{orderId}` | the card, project, **forecast**, every trip with its **stages** (`done` / `current` / `pending` with times) |
+| Order details | `GET orders/{orderId}` | the card, project, **forecast**, every truck trip **and every pump job** of the order with its **stages** (`type`: `truck` or `pump`; `done` / `current` / `pending` with times) |
 | Live tracking | `GET orders/{orderId}/tracking` | per truck: stage, position, distance, **arrival time**; per pump: stage; the truck the screen follows at the top |
 | Site operations | `GET orders/{orderId}/operations` | trucks, pumps, technician, progress on the site |
 | Quality check | `GET orders/{orderId}/quality-check` | the QC technician's records |
