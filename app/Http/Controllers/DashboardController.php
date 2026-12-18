@@ -23,14 +23,14 @@ class DashboardController extends Controller
             // for 30 days filter
 
             $pendingOrdersCount = Order::wherenull('published_by')->whereBetween('delivery_date',  [
-                Carbon::now()->subDays(30)->startOfDay(),
-                Carbon::now()->endOfDay()
+                \App\Helpers\ScheduleClock::now()->subDays(30)->startOfDay(),
+                \App\Helpers\ScheduleClock::now()->endOfDay()
             ])
             ->count();
 
             $delivered = Order::wherenotnull('published_by')-> whereBetween('delivery_date', [
-                Carbon::now()->subDays(30)->startOfDay(),
-                Carbon::now()->endOfDay()
+                \App\Helpers\ScheduleClock::now()->subDays(30)->startOfDay(),
+                \App\Helpers\ScheduleClock::now()->endOfDay()
             ])
             ->whereHas('schedule')
             ->count();
@@ -38,11 +38,11 @@ class DashboardController extends Controller
             $inprograces = 0;
             // end days
 
-            // $pendingOrdersCount = Order::whereDate('delivery_date', Carbon::today())
+            // $pendingOrdersCount = Order::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())
             // ->whereDoesntHave('schedule')->get()
             // ->count();
-            // $inprograces = LiveOrder::whereDate('delivery_date', Carbon::today())->get()->count();
-            // $delivered = LiveOrder::whereDate('delivery_date', Carbon::today())->where('delivered_quantity','>',0)->get()->count();
+            // $inprograces = LiveOrder::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())->get()->count();
+            // $delivered = LiveOrder::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())->where('delivered_quantity','>',0)->get()->count();
 
             $orderVolume = Order::whereNotNull('quantity')
                 ->orderBy('quantity')
@@ -51,19 +51,19 @@ class DashboardController extends Controller
 
                 $actualEndTimes = OrderSchedule::whereNotNull('loading_start')
                 ->selectRaw("DATE_FORMAT(loading_start, '%h %p') as hour, batching_qty")
-                ->whereDate('loading_start', Carbon::today())
+                ->whereDate('loading_start', \App\Helpers\ScheduleClock::now()->startOfDay())
                 ->groupBy("hour", "batching_qty")
                 ->orderBy('hour')
                 ->pluck('hour')
                 ->toArray();
 
 
-            $deliveredQuantity = OrderSchedule::select('loading_start','batching_qty')->whereDate('loading_start', Carbon::today())->orderBy('loading_start')
+            $deliveredQuantity = OrderSchedule::select('loading_start','batching_qty')->whereDate('loading_start', \App\Helpers\ScheduleClock::now()->startOfDay())->orderBy('loading_start')
                 ->pluck('batching_qty')
                 ->toArray();
 
 
-            $orderVolumeDate = Order::whereDate('delivery_date', Carbon::today())
+            $orderVolumeDate = Order::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())
                 ->selectRaw("TIME_FORMAT(delivery_date, '%h:%i %p') as delivery_date, quantity")->orderBy('delivery_date')
                 ->pluck('quantity', 'delivery_date')
                 ->toArray();
@@ -115,20 +115,20 @@ class DashboardController extends Controller
     {
         $type = $request->type;
 
-        $orderVolumeDate = Order::whereDate('delivery_date', Carbon::today())
+        $orderVolumeDate = Order::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())
             ->selectRaw("TIME_FORMAT(delivery_date, '%h:%i %p') as delivery_date, quantity")->orderBy('delivery_date')
             ->pluck('quantity', 'delivery_date')
             ->toArray();
 
         if ($type === 'Yesterday') {
-            $orderVolumeDate = Order::whereDate('delivery_date', Carbon::today()->subDay())
+            $orderVolumeDate = Order::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay()->subDay())
                 ->selectRaw("TIME_FORMAT(delivery_date, '%h:%i %p') as delivery_date, quantity")->orderBy('delivery_date')
                 ->pluck('quantity', 'delivery_date')
                 ->toArray();
         }
         else if ($type === 'six_month') {
-            $orderVolumeDate = Order::whereDate('delivery_date', '<=', Carbon::today())
-                ->whereDate('delivery_date', '>=', Carbon::today()->subMonths(6))
+            $orderVolumeDate = Order::whereDate('delivery_date', '<=', \App\Helpers\ScheduleClock::now()->startOfDay())
+                ->whereDate('delivery_date', '>=', \App\Helpers\ScheduleClock::now()->startOfDay()->subMonths(6))
                 ->selectRaw("DATE_FORMAT(delivery_date, '%b') as delivery_month, SUM(quantity) as total_quantity, DATE_FORMAT(delivery_date, '%m') as delivery_month_number")
                 ->groupBy('delivery_month', 'delivery_month_number') // Group by the formatted month
                 ->orderBy("delivery_month_number")
@@ -140,13 +140,13 @@ class DashboardController extends Controller
 
             $dates = collect();
             for ($i = 6; $i > 0; $i--) {
-                $date = Carbon::today()->subDays($i);
+                $date = \App\Helpers\ScheduleClock::now()->startOfDay()->subDays($i);
                 $dates->put($date->format('d-M'), 0); // Initialize with 0
             }
 
             // Fetch the data from the database
-            $orderVolumeData = Order::whereDate('delivery_date', '>=', Carbon::today()->subDays(6)) // Last 7 days
-                ->whereDate('delivery_date', '<=', Carbon::today())
+            $orderVolumeData = Order::whereDate('delivery_date', '>=', \App\Helpers\ScheduleClock::now()->startOfDay()->subDays(6)) // Last 7 days
+                ->whereDate('delivery_date', '<=', \App\Helpers\ScheduleClock::now()->startOfDay())
                 ->selectRaw("DATE_FORMAT(delivery_date, '%d-%b') as formatted_date, SUM(quantity) as total_quantity")
                 ->groupBy('formatted_date')
                 ->orderBy('formatted_date', 'asc')
@@ -160,7 +160,7 @@ class DashboardController extends Controller
 
 
         } else if ($type === 'one_month') {
-            $orderVolumeDate = Order::whereDate('delivery_date', "<=", Carbon::today())->whereDate('delivery_date', ">=", Carbon::today()->subMonth())
+            $orderVolumeDate = Order::whereDate('delivery_date', "<=", \App\Helpers\ScheduleClock::now()->startOfDay())->whereDate('delivery_date', ">=", \App\Helpers\ScheduleClock::now()->startOfDay()->subMonth())
                 ->selectRaw("DATE_FORMAT(delivery_date, '%d-%b') as formatted_month, SUM(quantity) AS total_quantity, delivery_date")->groupBy('delivery_date')
                 ->orderBy('delivery_date', 'asc')
                 ->pluck('total_quantity', 'formatted_month')
@@ -193,22 +193,22 @@ class DashboardController extends Controller
 
 if($type=='today'){
 
-    $pendingOrdersCount = Order::whereDate('delivery_date', Carbon::today())
+    $pendingOrdersCount = Order::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())
        ->whereDoesntHave('schedule')->get()
        ->count();
-       $inprograces = LiveOrder::whereDate('delivery_date', Carbon::today())->get()->count();
-       $delivered = LiveOrder::whereDate('delivery_date', Carbon::today())->where('delivered_quantity','>',0)->get()->count();
+       $inprograces = LiveOrder::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())->get()->count();
+       $delivered = LiveOrder::whereDate('delivery_date', \App\Helpers\ScheduleClock::now()->startOfDay())->where('delivered_quantity','>',0)->get()->count();
 }else{
 
     $pendingOrdersCount = Order::wherenull('published_by')->whereBetween('delivery_date',  [
-        Carbon::now()->subDays(30)->startOfDay(),
-        Carbon::now()->endOfDay()
+        \App\Helpers\ScheduleClock::now()->subDays(30)->startOfDay(),
+        \App\Helpers\ScheduleClock::now()->endOfDay()
     ])
     ->count();
 
     $delivered = Order::wherenotnull('published_by')-> whereBetween('delivery_date', [
-        Carbon::now()->subDays(30)->startOfDay(),
-        Carbon::now()->endOfDay()
+        \App\Helpers\ScheduleClock::now()->subDays(30)->startOfDay(),
+        \App\Helpers\ScheduleClock::now()->endOfDay()
     ])
     ->whereHas('schedule')
     ->count();

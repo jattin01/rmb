@@ -66,10 +66,10 @@ class DriverController extends Controller
                 ['transit_mixer_id', $request -> transit_mixer_id],
                 ['status', ConstantHelper::ACTIVE],
             ]) -> whereNotNull('actual_delivery_start');
-            $lastSixMonthDeliveries = $liveDeliveriesQuery -> where('actual_delivery_start', '>=', Carbon::now()->subMonths(6))->get();
-            $thisMonthDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])->get();;
-            $thisWeekDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->get();;
-            $todayDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfDay(), Carbon::now()->endOfDay()])->get();
+            $lastSixMonthDeliveries = $liveDeliveriesQuery -> where('actual_delivery_start', '>=', \App\Helpers\ScheduleClock::now()->subMonths(6))->get();
+            $thisMonthDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfMonth(), \App\Helpers\ScheduleClock::now()->endOfMonth()])->get();;
+            $thisWeekDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfWeek(), \App\Helpers\ScheduleClock::now()->endOfWeek()])->get();;
+            $todayDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfDay(), \App\Helpers\ScheduleClock::now()->endOfDay()])->get();
             return array(
                 'message' => 'Details Retrieved successfully',
                 'data' => array(
@@ -426,7 +426,7 @@ class DriverController extends Controller
                 ['group_company_id', $request -> group_company_id],
                 ['transit_mixer_id', $request -> transit_mixer_id],
                 ['status', ConstantHelper::ACTIVE],
-            ]) -> whereNotNull('return_end') -> where('return_end', '<=', Carbon::now()) -> with(['order' => function ($query) {
+            ]) -> whereNotNull('return_end') -> where('return_end', '<=', \App\Helpers\ScheduleClock::now()) -> with(['order' => function ($query) {
                 $query -> select("id", "order_no", "start_time", "end_time", "project_id", "structural_reference_id", "cust_product_id", "group_company_id", "company_location_id", "customer_id") -> with(['customer_product' => function ($custQuery) {
                     $custQuery -> select("id", "product_id", "total_quantity", "ordered_quantity");
                 }]) -> with(['project' => function ($subQuery) {
@@ -602,10 +602,10 @@ class DriverController extends Controller
                   ['pump_id', $request -> pump_id],
                   ['status', ConstantHelper::ACTIVE],
               ]) -> whereNotNull('actual_delivery_start');
-              $lastSixMonthDeliveries = $liveDeliveriesQuery -> where('actual_delivery_start', '>=', Carbon::now()->subMonths(6))->get();
-              $thisMonthDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])->get();;
-              $thisWeekDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->get();;
-              $todayDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [Carbon::now()->startOfDay(), Carbon::now()->endOfDay()])->get();
+              $lastSixMonthDeliveries = $liveDeliveriesQuery -> where('actual_delivery_start', '>=', \App\Helpers\ScheduleClock::now()->subMonths(6))->get();
+              $thisMonthDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfMonth(), \App\Helpers\ScheduleClock::now()->endOfMonth()])->get();;
+              $thisWeekDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfWeek(), \App\Helpers\ScheduleClock::now()->endOfWeek()])->get();;
+              $todayDeliveries = $liveDeliveriesQuery -> whereBetween('actual_delivery_start', [\App\Helpers\ScheduleClock::now()->startOfDay(), \App\Helpers\ScheduleClock::now()->endOfDay()])->get();
               return array(
                   'message' => 'Details Retrieved successfully',
                   'data' => array(

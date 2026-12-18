@@ -468,7 +468,7 @@ class OrderHelper
         ])-> when(!$isUserAdmin, function ($query) use($projectIds) {
             $query -> whereIn('project_id', $projectIds);
         })->select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "deviation", "start_time", "end_time", "has_customer_confirmed", "remarks", "structural_reference_id", "site_id", "published_by", "project_id", "group_company_id")
-            ->with('schedule')-> whereDate('delivery_date', '>=', Carbon::now())
+            ->with('schedule')-> whereDate('delivery_date', '>=', \App\Helpers\ScheduleClock::now())
                 ->with('customer_product', function ($query) {
                 $query->select('id', 'total_quantity', 'ordered_quantity', 'project_id', 'product_id')->with('customer_project', function ($subQuery) {
                     $subQuery->select('id', 'name')->with('address');
@@ -482,7 +482,7 @@ class OrderHelper
             ['status', ConstantHelper::ACTIVE]
         ]) -> when(!$isUserAdmin, function ($query) use($projectIds) {
             $query -> whereIn('project_id', $projectIds);
-        }) -> whereDate('delivery_date', Carbon::now()) -> select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "planned_deviation AS deviation", "planned_start_time AS start_time", "planned_end_time AS end_time", "structural_reference_id", "site_id", "project_id", "group_company_id") -> with('schedule') -> with('customer_product', function ($query) {
+        }) -> whereDate('delivery_date', \App\Helpers\ScheduleClock::now()) -> select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "planned_deviation AS deviation", "planned_start_time AS start_time", "planned_end_time AS end_time", "structural_reference_id", "site_id", "project_id", "group_company_id") -> with('schedule') -> with('customer_product', function ($query) {
             $query -> select('id', 'total_quantity', 'ordered_quantity', 'project_id', 'product_id') -> with('customer_project', function ($subQuery) {
                 $subQuery -> select('id' , 'name') ->  with('address');
             });
@@ -499,7 +499,7 @@ class OrderHelper
         ])-> when(!$isUserAdmin, function ($query) use($projectIds) {
             $query -> whereIn('project_id', $projectIds);
         })->select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "deviation", "start_time", "end_time", "has_customer_confirmed", "remarks", "structural_reference_id", "site_id", "published_by", "project_id", "group_company_id")
-            ->with('schedule')-> whereDate('delivery_date', '>=', Carbon::now())
+            ->with('schedule')-> whereDate('delivery_date', '>=', \App\Helpers\ScheduleClock::now())
                 ->with('customer_product', function ($query) {
                 $query->select('id', 'total_quantity', 'ordered_quantity', 'project_id', 'product_id')->with('customer_project', function ($subQuery) {
                     $subQuery->select('id', 'name')->with('address');
@@ -523,7 +523,7 @@ class OrderHelper
         ])-> when(!$isUserAdmin, function ($query) use($projectIds) {
             $query -> whereIn('project_id', $projectIds);
         })->select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "deviation", "start_time", "end_time", "has_customer_confirmed", "remarks", "structural_reference_id", "site_id", "published_by", "project_id", "group_company_id")
-        -> whereNotNull('published_by') -> whereHas('schedule') -> with('schedule') -> whereDate('delivery_date', '<', Carbon::now())->with('customer_product', function ($query) {
+        -> whereNotNull('published_by') -> whereHas('schedule') -> with('schedule') -> whereDate('delivery_date', '<', \App\Helpers\ScheduleClock::now())->with('customer_product', function ($query) {
                 $query->select('id', 'total_quantity', 'ordered_quantity', 'project_id', 'product_id')->with('customer_project', function ($subQuery) {
                     $subQuery->select('id', 'name')->with('address');
                 });
@@ -538,7 +538,7 @@ class OrderHelper
             ['status', ConstantHelper::ACTIVE]
         ]) -> when(!$isUserAdmin, function ($query) use($projectIds) {
             $query -> whereIn('project_id', $projectIds);
-        }) -> whereDate('delivery_date', Carbon::now()) -> select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "planned_deviation AS deviation", "planned_start_time AS start_time", "planned_end_time AS end_time", "structural_reference_id", "site_id", "project_id","group_company_id") -> with('schedule') -> with('customer_product', function ($query) {
+        }) -> whereDate('delivery_date', \App\Helpers\ScheduleClock::now()) -> select("id", "order_no", "delivery_date", "interval", "quantity", "cust_product_id", "planned_deviation AS deviation", "planned_start_time AS start_time", "planned_end_time AS end_time", "structural_reference_id", "site_id", "project_id","group_company_id") -> with('schedule') -> with('customer_product', function ($query) {
             $query -> select('id', 'total_quantity', 'ordered_quantity', 'project_id', 'product_id') -> with('customer_project', function ($subQuery) {
                     $subQuery -> select('id' , 'name') ->  with('address');
             });
