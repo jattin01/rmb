@@ -115,6 +115,7 @@ class ErpSettingController extends Controller
         'company_not_chosen' => 'The company of this code is not chosen above',
         'station_not_mapped' => 'The station of this unit has no company chosen above',
         'field_not_chosen'   => 'The ERP field with the fleet number is not chosen above',
+        'moved_company'      => 'The unit was transferred: its current station belongs to another company than the truck or pump it is linked to',
     ];
 
     /** What an ERP record of a resource can be linked to here: [id => "Name [code]"]. */
@@ -147,8 +148,9 @@ class ErpSettingController extends Controller
         $gone = ErpRecord::where('resource', $resource)->whereNotNull('removed_at')->count();
         $titles = self::RESOURCE_TITLES;
         $issues = self::ISSUES;
+        $deleteField = ErpSync::RESOURCES[$resource]['deleted'] ?? null;
 
-        return view('components.settings.erp.records', compact('resource', 'show', 'rows', 'choices', 'linkedNames', 'counts', 'gone', 'titles', 'issues'));
+        return view('components.settings.erp.records', compact('resource', 'show', 'rows', 'choices', 'linkedNames', 'counts', 'gone', 'titles', 'issues', 'deleteField'));
     }
 
     /** Links an ERP record to one of ours by hand. The field holds "Name [code] #id" from the list. */

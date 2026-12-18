@@ -71,7 +71,7 @@
                         <div class="table-responsive">
                             <table class="table wl-table">
                                 <thead>
-                                    <tr><th>Company</th><th>ERP code</th><th>Name in the ERP</th><th>Linked to</th></tr>
+                                    <tr><th>Company</th><th>ERP code</th><th>Name in the ERP</th><th>ERP status</th><th>Linked to</th></tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($rows as $row)
@@ -82,6 +82,10 @@
                                                 {{ $row->name }}
                                                 @if ($row->removed_at)<span class="text-muted"> (gone from the ERP)</span>@endif
                                                 @if ($row->issue)<div class="wl-issue">{{ $issues[$row->issue] ?? $row->issue }}</div>@endif
+                                            </td>
+                                            <td>
+                                                {{ $row->erp_status ?: '-' }}
+                                                @if ($deleteField && (string) ($row->data[$deleteField] ?? '0') === '1')<div class="wl-issue">Deleted in the ERP</div>@endif
                                             </td>
                                             <td>
                                                 @if ($row->local_id)
@@ -100,7 +104,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="4" class="text-muted">Nothing here.</td></tr>
+                                        <tr><td colspan="5" class="text-muted">Nothing here.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

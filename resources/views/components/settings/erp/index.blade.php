@@ -112,18 +112,18 @@
                         <div class="wl-inner">
                             <div class="wl-head">
                                 <p class="wl-title">Trucks and pumps</p>
-                                <p class="wl-sub">The ERP gives a truck or pump no company, only a station code. Choose the company (and plant) of each station, and the ERP field that holds the fleet number the drivers and planners use (like TM-100). A unit is linked to ours when it is in a station with a company and its fleet number is the name of one of that company's trucks or pumps. Until both are chosen nothing is linked.</p>
+                                <p class="wl-sub">The ERP gives a truck or pump no company, only a station code. Choose the company (and plant) of each station, and the ERP field that holds the fleet number the drivers and planners use (like TM-100). The company is the one of the unit's <b>current</b> station (an asset transfer moves a vehicle). A unit is linked to ours when its current station has a company and its fleet number is the name of one of that company's trucks or pumps. A linked unit that is transferred to a station of another company keeps its link and is flagged on the records screen.</p>
                             </div>
                             <div class="wl-grid">
                                 <div class="wl-field">
                                     <label class="plant-label">ERP field with the fleet number</label>
                                     <select name="fleet_number_field" class="form-control new-select">
-                                        <option value="">Not chosen</option>
+                                        <option value="">TM Code and TM Reference (both, as RMB said)</option>
                                         @foreach ($fleetFields as $field)
                                             <option value="{{ $field }}" @selected(old('fleet_number_field', $settings->fleet_number_field) === $field)>{{ $field }}</option>
                                         @endforeach
                                     </select>
-                                    <span class="wl-hint">Pick the field whose values look like the names of our trucks.</span>
+                                    <span class="wl-hint">RMB: drivers and planners use the TM Code and the TM Reference, so both are compared. Pick one field only if it is the one that looks like the names of our trucks.</span>
                                 </div>
                                 @if (collect($samples)->flatten()->isNotEmpty())
                                     <div class="wl-field">

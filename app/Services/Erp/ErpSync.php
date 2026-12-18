@@ -28,9 +28,9 @@ class ErpSync
     /** For each resource: where the company, code, name and status are in the ERP record. */
     public const RESOURCES = [
         'customers' => ['company' => 'AD_BR_CODE', 'code' => 'SALES_CUS_CUSTOMER_CODE', 'name' => ['SALES_CUS_CUSTOMER_NAME', 'SALES_CUS_CUSTOMER_FULL_NAME'],
-            'status' => 'SALES_CUS_CUSTOMER_STATUS', 'code_alone' => false],
+            'status' => 'SALES_CUS_CUSTOMER_STATUS', 'deleted' => 'SALES_CUS_DELETESTATUS', 'code_alone' => false],
         'projects'  => ['company' => 'AD_BR_CODE', 'code' => 'SALES_PM_PROJECT_CODE', 'name' => ['SALES_PM_PROJECT_NAME'],
-            'status' => 'SALES_PM_PROJECT_STATUS', 'code_alone' => false],
+            'status' => 'SALES_PM_PROJECT_STATUS', 'deleted' => 'SALES_PM_DELETESTATUS', 'code_alone' => false],
         // A product code is common across company contexts (RMB, 17 Dec 2026): a mix is identified by all four fields, the
         // three that make its record here (company of the product, product code, contract company) and AD_CM_COMPANY_CODE as
         // its company. Our product codes are the mix codes themselves, so the product code alone is enough to match one
@@ -43,8 +43,13 @@ class ErpSync
         'pumps'        => ['company' => null, 'code' => 'FA_FAM_ASSET_CODE', 'name' => ['FA_FAM_ASSET_DESCRIPTION'], 'status' => 'FA_FAM_ASSET_STATUS', 'code_alone' => false],
     ];
 
-    /** The registered station of a truck or pump: its company is the company of that station. */
-    public const STATION_FIELD = 'SALES_STN_STATION_CODE';
+    /**
+     * The current station of a truck or pump: its company is the company of that station. RMB (17 Dec 2026): an asset transfer
+     * moves a vehicle between locations, so the allocation is the CURRENT division and station, not the registered ones.
+     */
+    public const STATION_FIELD = 'SALES_STN_STATION_CODE_CURRENT';
+    /** The fleet number drivers and planners use is the TM Code and the TM Reference (RMB): both are compared. */
+    public const FLEET_DEFAULT_FIELDS = ['FA_FAM_ASSET_CODE', 'FA_FAM_REF_CODE'];
     /** The ERP fields that may hold the fleet number. */
     public const FLEET_NUMBER_FIELDS = ['FA_FAM_ASSET_CODE', 'FA_FAM_REF_CODE', 'FA_FAM_ASSET_DESCRIPTION', 'FA_FAM_ASSET_ID', 'FA_FAM_PLATENO'];
     /** The company code the records of a resource without companies are kept under. */
@@ -197,7 +202,18 @@ class ErpSync
         $byName = array_keys(array_filter($rows, fn ($r) => $name !== '' && $r['name'] === $name));
         $both = array_values(array_intersect($byCode, $byName));
 
-        $pick = fn (array $ids) => count($ids) === 1 && ! isset($taken[$ids[0]]) ? [$ids[0], null] : [null, 'ambiguous'];
+        $pick = function (array $ids) use ($rows, $taken, $resource, $record) {
+            if (count($ids) !== 1 || isset($taken[$ids[0]])) {
+                return [null, 'ambiguous'];
+            }
+            // A customer that has no company here could be either company's: not by name alone when the other company has one with the same name.
+            if ($resource === 'customers' && ($rows[$ids[0]]['companyless'] ?? false)
+                && ErpRecord::where('resource', 'customers')->live()->where('erp_company_code', '!=', $record->erp_company_code)->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $record->name)])->exists()) {
+                return [null, 'ambiguous'];
+            }
+
+            return [$ids[0], null];
+        };
 
         if ($both) {
             return $pick($both);
@@ -213,32 +229,29 @@ class ErpSync
     }
 
     /**
-     * Links the trucks or pumps that have no link yet. The company is the company of the record's registered station
-     * (Settings > ERP) and the fleet number is in the ERP field chosen there; without both, nothing is linked and the
-     * issue says which is missing. Returns how many it linked.
+     * Links the trucks or pumps that have no link yet. The company is the company of the record's current station
+     * (Settings > ERP); without a company chosen for the station nothing is linked and the issue says so. The fleet number is
+     * the TM Code and the TM Reference (both are compared), or the one ERP field chosen in Settings. A unit that is already
+     * linked and has been transferred to a station of another company keeps its link and is flagged (moved_company): a person
+     * decides. Returns how many it linked.
      */
     private function linkFleet(string $resource, int &$notChosen): int
     {
-        $records = ErpRecord::where('resource', $resource)->live()->unlinked()->get();
-        if ($records->isEmpty()) {
-            return 0;
-        }
-        [$type] = ErpRecord::LOCAL[$resource];
+        [$type, $model] = ErpRecord::LOCAL[$resource];
         $stations = ErpStationMap::companyIds();
+        $station = fn (ErpRecord $r) => trim((string) ($r->data[self::STATION_FIELD] ?? ''));
+
+        $records = ErpRecord::where('resource', $resource)->live()->unlinked()->get();
         $taken = ErpRecord::where('resource', $resource)->whereNotNull('local_id')->live()->pluck('local_id')->flip()->all();
         $linked = 0;
         foreach ($records as $record) {
-            $companyId = $stations[trim((string) ($record->data[self::STATION_FIELD] ?? ''))] ?? null;
+            $companyId = $stations[$station($record)] ?? null;
             $localId = null;
-            if (! $this->fleetField) {
-                $issue = 'field_not_chosen';
-            } elseif (! $companyId) {
+            if (! $companyId) {
                 $issue = 'station_not_mapped';
+                $notChosen++;
             } else {
                 [$localId, $issue] = $this->matchFleet($record, $companyId, $taken);
-            }
-            if ($issue === 'field_not_chosen' || $issue === 'station_not_mapped') {
-                $notChosen++;
             }
             if ($localId) {
                 $record->forceFill(['local_type' => $type, 'local_id' => $localId, 'link_source' => 'auto', 'issue' => null])->save();
@@ -249,17 +262,31 @@ class ErpSync
             }
         }
 
+        // Transfers: a linked unit whose current station now belongs to another company than the truck or pump it is linked to.
+        $linkedRecords = ErpRecord::where('resource', $resource)->live()->whereNotNull('local_id')->get();
+        $companyOf = $model::withoutGlobalScopes()->whereIn('id', $linkedRecords->pluck('local_id'))->pluck('group_company_id', 'id');
+        foreach ($linkedRecords as $record) {
+            $now = $stations[$station($record)] ?? null;
+            $moved = $now !== null && (int) ($companyOf[$record->local_id] ?? 0) !== (int) $now;
+            if ($moved && $record->issue !== 'moved_company') {
+                $record->forceFill(['issue' => 'moved_company'])->save();
+            } elseif (! $moved && $record->issue === 'moved_company') {
+                $record->forceFill(['issue' => null])->save();
+            }
+        }
+
         return $linked;
     }
 
     /** @return array{0: ?int, 1: ?string} the one truck or pump of the company with this fleet number, or why not */
     private function matchFleet(ErpRecord $record, int $companyId, array $taken): array
     {
-        $number = $this->key((string) ($record->data[$this->fleetField] ?? ''));
-        if ($number === '') {
+        $fields = $this->fleetField ? [$this->fleetField] : self::FLEET_DEFAULT_FIELDS;
+        $numbers = array_values(array_filter(array_map(fn ($f) => $this->key((string) ($record->data[$f] ?? '')), $fields)));
+        if (! $numbers) {
             return [null, null];
         }
-        $ids = array_keys(array_filter($this->candidates($record->resource, $companyId), fn ($r) => $r['name'] === $number));
+        $ids = array_keys(array_filter($this->candidates($record->resource, $companyId), fn ($r) => in_array($r['name'], $numbers, true)));
 
         return count($ids) === 1 && ! isset($taken[$ids[0]]) ? [$ids[0], null] : [null, $ids ? 'ambiguous' : null];
     }
@@ -279,7 +306,7 @@ class ErpSync
                 $companies = $byCompany->get($c->id, collect())->pluck('group_company_id');
                 // A customer with no company at all can be any company's.
                 if ($companies->isEmpty() || $companies->contains($companyId)) {
-                    $rows[$c->id] = ['code' => $this->key((string) $c->code), 'name' => $this->key((string) $c->name)];
+                    $rows[$c->id] = ['code' => $this->key((string) $c->code), 'name' => $this->key((string) $c->name), 'companyless' => $companies->isEmpty()];
                 }
             }
         } elseif ($resource === 'projects') {

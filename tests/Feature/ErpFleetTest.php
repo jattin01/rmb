@@ -111,17 +111,66 @@ class ErpFleetTest extends TestCase
         $this->assertArrayNotHasKey('AD_BR_CODE', $truck->data);
     }
 
-    public function test_nothing_is_linked_until_the_fleet_number_field_and_the_stations_are_chosen(): void
+    public function test_nothing_is_linked_until_the_stations_have_a_company(): void
     {
         $this->truck('MOCKTM-101', $this->rmbg);
 
         $this->sync(null);
-        $this->assertSame(0, ErpRecord::whereNotNull('local_id')->count());
-        $this->assertSame('field_not_chosen', $this->record('truck-mixers', 'TM0001')->issue);
 
-        $this->sync('FA_FAM_REF_CODE');
         $this->assertSame(0, ErpRecord::whereNotNull('local_id')->count());
         $this->assertSame('station_not_mapped', $this->record('truck-mixers', 'TM0001')->issue);
+    }
+
+    public function test_the_tm_code_and_the_tm_reference_are_both_compared_by_default(): void
+    {
+        $byReference = $this->truck('mocktm 101', $this->rmbg);   // the TM Reference MOCKTM-101
+        $byCode = $this->truck('tm0002', $this->rmbg);             // the TM Code TM0002
+        $this->sync(null);
+        foreach (['S1', 'S2', 'S3'] as $station) {
+            $this->map($station, $this->rmbg);
+        }
+
+        $this->sync(null);   // no field chosen: both
+
+        $this->assertSame($byReference, $this->record('truck-mixers', 'TM0001')->local_id);
+        $this->assertSame($byCode, $this->record('truck-mixers', 'TM0002')->local_id);
+    }
+
+    public function test_the_company_is_the_one_of_the_current_station_not_the_registered_one(): void
+    {
+        $mine = $this->truck('MOCKTM-101', $this->rmbg);
+        $this->sync(null);
+        $unit = $this->record('truck-mixers', 'TM0001');
+        $this->assertSame('S1', $unit->data['SALES_STN_STATION_CODE'], 'registered in S1');
+        $this->assertSame('S2', $unit->data[\App\Services\Erp\ErpSync::STATION_FIELD], 'transferred to S2');
+
+        $this->map('S1', $this->rmbr);   // where it was registered: the other company
+        $this->map('S2', $this->rmbg);   // where it is now
+        $this->sync(null);
+
+        $this->assertSame($mine, $this->record('truck-mixers', 'TM0001')->local_id);
+    }
+
+    public function test_a_linked_unit_that_is_transferred_to_another_company_is_flagged_and_keeps_its_link(): void
+    {
+        $mine = $this->truck('MOCKTM-101', $this->rmbg);
+        $this->sync(null);
+        $this->map('S2', $this->rmbg);
+        $this->sync(null);
+        $this->assertSame($mine, $this->record('truck-mixers', 'TM0001')->local_id);
+        $this->assertNull($this->record('truck-mixers', 'TM0001')->issue);
+
+        $this->map('S2', $this->rmbr);   // the unit's current station now belongs to the other company
+        $this->sync(null);
+
+        $unit = $this->record('truck-mixers', 'TM0001');
+        $this->assertSame($mine, $unit->local_id, 'the link stays, a person decides');
+        $this->assertSame('moved_company', $unit->issue);
+        $this->actingAs($this->admin)->get(route('settings.erp.records', ['resource' => 'truck-mixers', 'show' => 'linked']))->assertOk()->assertSee('was transferred');
+
+        $this->map('S2', $this->rmbg);   // moved back
+        $this->sync(null);
+        $this->assertNull($this->record('truck-mixers', 'TM0001')->issue);
     }
 
     public function test_a_truck_is_linked_by_its_fleet_number_in_the_company_of_its_station(): void
@@ -129,7 +178,7 @@ class ErpFleetTest extends TestCase
         $mine = $this->truck('mocktm 101', $this->rmbg);              // another spelling of MOCKTM-101
         $this->sync();                                               // reads, so the stations are known: nothing is linked yet
         $this->assertNull($this->record('truck-mixers', 'TM0001')->local_id);
-        $this->map($this->record('truck-mixers', 'TM0001')->data['SALES_STN_STATION_CODE'], $this->rmbg);
+        $this->map($this->record('truck-mixers', 'TM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD], $this->rmbg);
 
         $r = $this->sync();
 
@@ -145,7 +194,7 @@ class ErpFleetTest extends TestCase
     {
         $this->truck('MOCKTM-101', $this->rmbr);                     // ours is the other company's
         $this->sync();
-        $station = $this->record('truck-mixers', 'TM0001')->data['SALES_STN_STATION_CODE'];
+        $station = $this->record('truck-mixers', 'TM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD];
         $this->map($station, $this->rmbg);
 
         $this->sync();
@@ -159,7 +208,7 @@ class ErpFleetTest extends TestCase
         $this->truck('MOCKTM-101', $this->rmbg);
         $this->truck('MOCKTM 101', $this->rmbg);
         $this->sync();
-        $this->map($this->record('truck-mixers', 'TM0001')->data['SALES_STN_STATION_CODE'], $this->rmbg);
+        $this->map($this->record('truck-mixers', 'TM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD], $this->rmbg);
 
         $this->sync();
 
@@ -171,7 +220,7 @@ class ErpFleetTest extends TestCase
     {
         $mine = $this->pump('MOCKMP-101', $this->rmbg);
         $this->sync();
-        $this->map($this->record('pumps', 'PM0001')->data['SALES_STN_STATION_CODE'], $this->rmbg);
+        $this->map($this->record('pumps', 'PM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD], $this->rmbg);
 
         $this->sync();
 
@@ -183,7 +232,7 @@ class ErpFleetTest extends TestCase
     {
         $this->truck('MOCK 101', $this->rmbg);                        // matches the plate, not the reference code
         $this->sync();
-        $this->map($this->record('truck-mixers', 'TM0001')->data['SALES_STN_STATION_CODE'], $this->rmbg);
+        $this->map($this->record('truck-mixers', 'TM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD], $this->rmbg);
 
         $this->sync('FA_FAM_REF_CODE');
         $this->assertNull($this->record('truck-mixers', 'TM0001')->local_id);
@@ -197,7 +246,7 @@ class ErpFleetTest extends TestCase
         $this->truck('MOCKTM-101', $this->rmbg);
         $before = [DB::table('transit_mixers')->count(), DB::table('pumps')->count(), md5(json_encode(DB::table('transit_mixers')->orderBy('id')->get())), md5(json_encode(DB::table('pumps')->orderBy('id')->get()))];
         $this->sync();
-        $this->map($this->record('truck-mixers', 'TM0001')->data['SALES_STN_STATION_CODE'], $this->rmbg);
+        $this->map($this->record('truck-mixers', 'TM0001')->data[\App\Services\Erp\ErpSync::STATION_FIELD], $this->rmbg);
         $this->sync();
 
         $this->assertSame($before, [DB::table('transit_mixers')->count(), DB::table('pumps')->count(), md5(json_encode(DB::table('transit_mixers')->orderBy('id')->get())), md5(json_encode(DB::table('pumps')->orderBy('id')->get()))]);

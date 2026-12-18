@@ -131,7 +131,7 @@ class ErpSyncTest extends TestCase
         $first = $this->linkOf('customers', 'RMBG', 'C00001');
         $this->assertSame('Mock Customer 1', $first->name);
         $this->assertSame('RMBG', $first->data['AD_BR_CODE']);
-        $this->assertSame('A', $first->erp_status, 'the status is kept as the ERP gives it');
+        $this->assertSame('ACTIVE', $first->erp_status, 'the status is kept as the ERP gives it (ACTIVE, INACTIVE or BLOCKED)');
         $this->assertNotNull($this->linkOf('customers', 'RMBR', 'C00001'), 'the same code in the other company is another customer');
     }
 
@@ -170,6 +170,33 @@ class ErpSyncTest extends TestCase
         $this->sync(['customers']);
 
         $this->assertSame($id, $this->linkOf('customers', 'RMBG', 'C00003')->local_id);
+    }
+
+    public function test_a_customer_with_no_company_is_not_linked_by_name_when_the_other_company_has_the_same_name(): void
+    {
+        $this->sync(['customers']);
+        // The other company has a customer with the same name (RMB keeps separate customer records per company).
+        ErpRecord::where(['resource' => 'customers', 'erp_company_code' => 'RMBR', 'erp_code' => 'C00001'])->update(['name' => 'Mock Customer 5']);
+        $this->customer('Mock Customer 5', 'RMB-X', []);
+
+        $this->sync(['customers']);
+
+        $record = $this->linkOf('customers', 'RMBG', 'C00003');   // Mock Customer 5
+        $this->assertNull($record->local_id);
+        $this->assertSame('ambiguous', $record->issue);
+    }
+
+    public function test_the_records_screen_shows_the_erp_status_and_the_deleted_flag(): void
+    {
+        $this->sync(['customers']);
+        $record = $this->linkOf('customers', 'RMBG', 'C00001');
+        $data = $record->data;
+        $data['SALES_CUS_DELETESTATUS'] = 1;
+        $record->forceFill(['erp_status' => 'BLOCKED', 'data' => $data])->save();
+
+        $page = $this->actingAs($this->admin)->get(route('settings.erp.records', ['q' => 'C00001', 'show' => 'all']));
+
+        $page->assertOk()->assertSee('ERP status')->assertSee('BLOCKED')->assertSee('Deleted in the ERP')->assertSee('ACTIVE');
     }
 
     public function test_two_customers_with_the_same_name_are_not_linked_by_guessing(): void

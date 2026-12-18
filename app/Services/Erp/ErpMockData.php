@@ -34,7 +34,7 @@ class ErpMockData
                 'SALES_CUS_CUSTOMER_CODE' => 'C' . str_pad((string) (intdiv($i + 1, 2)), 5, '0', STR_PAD_LEFT),
                 'SALES_CUS_CUSTOMER_NAME' => "Mock Customer {$i}",
                 'SALES_CUS_CUSTOMER_FULL_NAME' => "Mock Customer {$i} LLC",
-                'SALES_CUS_CUSTOMER_STATUS' => 'A',
+                'SALES_CUS_CUSTOMER_STATUS' => 'ACTIVE',
                 'SALES_CUS_PO_BOX' => (string) (1000 + $i),
                 'SALES_CUS_ADDRESS' => "Mock street {$i}",
                 'SALES_CUS_CITY' => $i % 3 === 0 ? 'Dubai' : 'Sharjah',
@@ -75,7 +75,7 @@ class ErpMockData
                 'SALES_PM_CONTACT_3' => null,
                 'SALES_PM_TELNO_1' => null,
                 'SALES_PM_MOBNO_1' => '05012' . str_pad((string) $i, 5, '0', STR_PAD_LEFT),
-                'SALES_PM_PROJECT_STATUS' => 'Active',
+                'SALES_PM_PROJECT_STATUS' => 'ACTIVE',
                 'SALES_PM_DELETESTATUS' => 0,
             ];
         }
@@ -95,7 +95,7 @@ class ErpMockData
                     'TECH_PM_PRODUCT_DESCRIPTION' => "Mock mix {$grade}",
                     'TECH_PM_PRODUCT_REF_CODE' => null,
                     'TECH_PM_GRADE' => $grade,
-                    'TECH_PM_STATUS' => 'A',
+                    'TECH_PM_STATUS' => 'ACTIVE',
                     'TECH_PM_COMP_STR' => 30 + 10 * $n,
                     'AD_CM_COMPANY_CODE' => $company,
                     'RM_UM_UOM_CODE' => 'M3',
@@ -109,7 +109,7 @@ class ErpMockData
         // The same product code in the same company context, for another contract company: a different mix record.
         $rows[] = [
             'TECH_PT_PRODUCT_TYPE' => 'RM', 'TECH_PM_PRODUCT_CODE' => 'MXC30', 'TECH_PM_PRODUCT_DESCRIPTION' => 'Mock mix C30 (RMBR contract)',
-            'TECH_PM_PRODUCT_REF_CODE' => null, 'TECH_PM_GRADE' => 'C30', 'TECH_PM_STATUS' => 'A', 'TECH_PM_COMP_STR' => 30,
+            'TECH_PM_PRODUCT_REF_CODE' => null, 'TECH_PM_GRADE' => 'C30', 'TECH_PM_STATUS' => 'ACTIVE', 'TECH_PM_COMP_STR' => 30,
             'AD_CM_COMPANY_CODE' => 'RMBG', 'RM_UM_UOM_CODE' => 'M3', 'TECH_PM_SLUMP' => 120, 'PRODUCT_COMPANY_CODE' => 'RMBG', 'CONTRACT_COMPANY' => 'RMBR',
         ];
 
@@ -136,10 +136,11 @@ class ErpMockData
                 'SALES_STN_STATION_CODE_CURRENT' => $station,
                 'DIVISION_CODE' => $division,
                 'FA_FAM_REGISTERED_DIVCODE' => $division,
-                'SALES_STN_STATION_CODE' => $station,
+                // The first unit was registered in station S1 and has been transferred (its current station is the one above).
+                'SALES_STN_STATION_CODE' => $i === 1 ? 'S1' : $station,
                 'FA_FAM_VEHICLE_TYPE' => $type,
                 'FA_FAM_ASSET_TYPE' => $type,
-                'FA_FAM_ASSET_STATUS' => 'A',
+                'FA_FAM_ASSET_STATUS' => 'ACTIVE',
                 'FA_FAM_MAKE' => 'Mock Make',
                 'FA_FAM_MODEL' => '2024',
                 'FA_FAM_LOADING_CAPACITY' => $type === 'MIXER' ? 10 : null,
