@@ -68,6 +68,25 @@ Artisan::command('erp:sync {resource?* : customers, projects or mixes (all when 
     return $r['ok'] ? 0 : 1;
 })->purpose('Read the ERP customers, projects and mixes and link them to ours');
 
+/*
+| ERP acceptance: the 20 checks of section 15 of RMB's integration document, against the ERP in Settings > ERP (or the mock).
+| Read-only. --no-network skips DNS, TCP 443 and TLS; --rate also sends 65 requests in a minute to see the 429.
+*/
+Artisan::command('erp:check {--no-network : Skip the DNS, TCP and TLS checks} {--rate : Also check the rate limit (65 requests in a minute)}', function () {
+    $settings = \App\Models\ErpSetting::current();
+    if (! $settings->hasKey()) {
+        $this->error('The ERP key is not saved in Settings > ERP.');
+
+        return 1;
+    }
+    $rows = (new \App\Services\Erp\ErpAcceptance(\App\Services\Erp\ErpClient::forSettings($settings), $settings->baseUrl()))->run(! $this->option('no-network'), (bool) $this->option('rate'));
+    $this->table(['No', 'Test', 'Expected', 'Result', 'What was seen'], array_map(fn ($r) => [$r['no'], $r['test'], $r['expected'], $r['status'], $r['detail']], $rows));
+    $failed = collect($rows)->where('status', 'FAIL')->count();
+    $this->line(collect($rows)->where('status', 'PASS')->count() . ' passed, ' . $failed . ' failed, ' . collect($rows)->where('status', 'SKIP')->count() . ' skipped.');
+
+    return $failed ? 1 : 0;
+})->purpose('Run the 20 acceptance checks of the RMB ERP integration document');
+
 Artisan::command('driver:notify', function () {
     $written = app(\App\Services\DriverApp\DriverNotifier::class)->run();
     $this->info($written . ' driver notification(s) written.');

@@ -79,6 +79,30 @@ class ErpClient
         } while (count($body['data']) === $limit && $offset < (int) ($body['total'] ?? 0));
     }
 
+    /**
+     * One GET with the answer whatever it is, for the acceptance checks (a wrong key, a filter that does not exist, a page size
+     * that is not allowed): no retry, never an exception for an HTTP status. $key replaces the one in use (the invalid key test).
+     *
+     * @return array{status: int, body: ?array, raw: string}
+     */
+    public function probe(string $resource, array $query = [], ?string $key = null, bool $throttle = true): array
+    {
+        $this->assertResource($resource);
+        $key = $key ?? (string) ($this->apiKey ?? config('erp.api_key'));
+        if ($throttle) {
+            $this->throttle();
+        }
+        try {
+            $response = Http::connectTimeout((int) config('erp.connect_timeout', 10))->timeout((int) config('erp.timeout', 30))->acceptJson()
+                ->withHeaders(['X-API-Key' => $key])->get(rtrim((string) ($this->baseUrl ?? config('erp.base_url')), '/') . '/api/v1/' . $resource, $query);
+        } catch (ConnectionException $e) {
+            return ['status' => 0, 'body' => null, 'raw' => ''];
+        }
+        $body = $response->json();
+
+        return ['status' => $response->status(), 'body' => is_array($body) ? $body : null, 'raw' => (string) $response->body()];
+    }
+
     private function assertResource(string $resource): void
     {
         if (! in_array($resource, (array) config('erp.resources'), true)) {

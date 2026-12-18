@@ -254,7 +254,7 @@ class ErpClientTest extends TestCase
     {
         $methods = array_map(fn ($m) => $m->getName(), (new \ReflectionClass(ErpClient::class))->getMethods(\ReflectionMethod::IS_PUBLIC));
 
-        $this->assertEqualsCanonicalizing(['__construct', 'forSettings', 'page', 'all'], $methods);
+        $this->assertEqualsCanonicalizing(['__construct', 'forSettings', 'page', 'all', 'probe'], $methods);
         $source = file_get_contents(base_path('app/Services/Erp/ErpClient.php'));
         $this->assertDoesNotMatchRegularExpression('/->(post|put|patch|delete)\(/i', $source);
         Log::spy();
