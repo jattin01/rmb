@@ -58,7 +58,7 @@ What stays is in the next section.
 ## 4. How it works
 
 - **Order states** (`status`): `scheduled` (not started), `delivering` (a truck is loaded and on its trip), `completed` (every truck has poured), `cancelled`. `statusLabel` is the text to show.
-- **Stages of a truck trip:** `loading`, `qc`, `travel`, `insp`, `pouring`, `cleaning`, `return`. A pump job: `qc`, `travel`, `insp`, `install`, `pouring`, `cleaning`, `return`. Each stage has a `label` for the customer, e.g. "On the way to your site".
+- **Stages of a truck trip:** `loading`, `qc`, `travel`, `insp`, `pouring`, `cleaning`, `return`. A pump job: `qc`, `travel`, `insp`, `install`, `pouring`, `cleaning`, `return`. Each stage has a `label` for the customer, e.g. "On the way to your site". A truck that has finished the site inspection while the pump of the order is not installed yet is **waiting for the pump**: its stage `code` is `waiting_pump` (label "Waiting for the pump") until the pump install ends, then pouring starts and the code is `pouring`. The pump pours with the trucks: its `pouring` starts with the first truck and ends with the last.
 - **Tracking screen:** poll it every `tracking.intervalSeconds` (15 s) while a truck is on its way. The truck is on the map only while `truckVisible` is `true` (during its trip); otherwise show `truckHiddenNote`.
 - **Arrival time:** `estimatedArrival` is the time the truck is at the site. Once it is there it is the real time (`isEstimated: false`); before, it is the plan moved by the delay (`isEstimated: true`).
 - **Forecast:** `status` is `not_started`, `on_time` or `delayed`; `delayMinutes`, `originalFinish`, `forecastFinish` and a ready `message`.
