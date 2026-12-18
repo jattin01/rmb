@@ -192,12 +192,12 @@ class CustomerApiTest extends TestCase
         $this->assertSame($this->order->project, $d['project']['name']);
         $this->assertSame('not_started', $d['forecast']['status']);
         $this->assertCount(count($this->trips), array_filter($d['stages'], fn ($s) => $s['type'] === 'truck'));
-        $stages = $d['stages'][0]['stages'];
+        $stages = collect($d['stages'])->firstWhere('type', 'truck')['stages'];
         $this->assertSame(['loading', 'qc', 'travel', 'insp', 'pouring', 'cleaning', 'return'], array_column($stages, 'key'));
         $this->assertSame('pending', $stages[0]['state']);
     }
 
-    public function test_the_pump_job_of_the_order_is_in_the_details_after_its_trucks(): void
+    public function test_the_pump_job_of_the_order_is_first_in_the_details_and_the_trucks_follow(): void
     {
         $source = \App\Models\LiveOrderPumpSchedule::latest('id')->first();
         if (! $source) {
@@ -210,8 +210,8 @@ class CustomerApiTest extends TestCase
         $d = $this->getJson($this->url('orders/' . $this->order->id), $this->headers())->assertOk()->json();
 
         $types = array_column($d['stages'], 'type');
-        $this->assertSame(array_merge(array_fill(0, count($this->trips), 'truck'), ['pump']), $types, 'the trucks first, then the pump');
-        $pump = end($d['stages']);
+        $this->assertSame(array_merge(['pump'], array_fill(0, count($this->trips), 'truck')), $types, 'the pump first, then the trucks');
+        $pump = $d['stages'][0];
         $this->assertSame('TEST-PUMP-X', $pump['vehicle']['number']);
         $this->assertSame(['qc', 'travel', 'insp', 'install', 'pouring', 'cleaning', 'return'], array_column($pump['stages'], 'key'));
         $this->assertNull($pump['quantityM3']);

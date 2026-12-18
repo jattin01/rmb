@@ -119,7 +119,7 @@ SCHEMAS = {
     'OrderDetail': {'allOf': [ref('OrderCard'), obj({
         'project': obj({'id': s(), 'name': s()}), 'siteAccess': s(nullable=True), 'invoice': s(nullable=True), 'invoiceStatus': s(),
         'technicianRequired': s('boolean'), 'nextScreen': s(), 'forecast': {'allOf': [ref('Forecast')], 'nullable': True},
-        'stages': {'type': 'array', 'items': ref('TripSummary'), 'description': 'Every truck trip with its seven stages, then every pump job of the order with its own stages (`type` is `truck` or `pump`).'},
+        'stages': {'type': 'array', 'items': ref('TripSummary'), 'description': 'Every pump job of the order first, with its own stages, then every truck trip with its seven stages (`type` is `pump` or `truck`).'},
     })]},
     'TrackingTruck': obj({
         'tripNo': s('integer'), 'vehicle': obj({'number': s()}), 'quantityM3': s('number'), 'stage': ref('Stage'), 'truckVisible': s('boolean'),

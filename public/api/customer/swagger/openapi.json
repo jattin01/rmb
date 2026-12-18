@@ -1497,7 +1497,7 @@
                 "items": {
                   "$ref": "#/components/schemas/TripSummary"
                 },
-                "description": "Every truck trip with its seven stages, then every pump job of the order with its own stages (`type` is `truck` or `pump`)."
+                "description": "Every pump job of the order first, with its own stages, then every truck trip with its seven stages (`type` is `pump` or `truck`)."
               }
             }
           }

@@ -200,8 +200,9 @@ class CustomerOrders
             'technicianRequired' => (bool) $order->is_technician_required,
             'nextScreen'       => 'orderDetail',
             'forecast'         => $forecast,
-            // Every truck trip, then every pump job of the order (type `truck` | `pump`, the pump has its own seven stages).
-            'stages'           => $trips->concat($jobs)->map(fn ($t) => $this->tripSummary($t))->values()->all(),
+            // Every pump job of the order first (the pump is installed before the trucks pour), then every truck trip.
+            // `type` is `pump` or `truck`; the pump has its own seven stages.
+            'stages'           => $jobs->concat($trips)->map(fn ($t) => $this->tripSummary($t))->values()->all(),
         ];
     }
 
