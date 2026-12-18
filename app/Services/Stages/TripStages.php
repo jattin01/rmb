@@ -61,12 +61,57 @@ class TripStages
         return null;
     }
 
+    /**
+     * A truck cannot start pouring before the pump of its order is installed. The site inspection is the stage right before
+     * pouring (finishing it starts pouring), so it cannot be finished until then. The trip stays at the inspection, which is
+     * where a truck waiting for its pump is.
+     *
+     * Which pump: the one this trip is booked on when the trip says so (pump_id and pump_trip), else any active pump job of the
+     * order (the trips are not tied to a pump job one by one). An order with no pump job has nothing to wait for.
+     *
+     * @return string|null why the stage cannot be finished yet, null when it can
+     */
+    public static function pumpHold(Model $trip, string $stage): ?string
+    {
+        if (! $trip instanceof LiveOrderSchedule) {
+            return null;
+        }
+        $stages = self::stagesOf($trip);
+        $at = array_search($stage, $stages, true);
+        if ($at === false || ($stages[$at + 1] ?? null) !== 'pouring') {
+            return null;
+        }
+
+        $jobs = LiveOrderPumpSchedule::where('order_id', $trip->order_id)->where('status', 'Active')->get(['id', 'pump_id', 'trip', 'actual_install_end']);
+        if ($trip->pump_id && $trip->pump_trip) {
+            $own = $jobs->first(fn ($j) => (int) $j->pump_id === (int) $trip->pump_id && (int) $j->trip === (int) $trip->pump_trip);
+            if ($own) {
+                $jobs = collect([$own]);
+            }
+        }
+        if ($jobs->isEmpty() || $jobs->contains(fn ($j) => $j->actual_install_end !== null)) {
+            return null;
+        }
+
+        return self::PUMP_HOLD_MESSAGE;
+    }
+
+    public const PUMP_HOLD_MESSAGE = 'The pump is not installed yet. Pouring starts after the pump install is complete.';
+
     /** @return bool true when the stage was finished by this call */
     public function finish(Model $trip, string $stage, Carbon $at, string $source, ?float $lat = null, ?float $lng = null, ?string $note = null, int $gapMinutes = 1): bool
     {
         $stages = self::stagesOf($trip);
         if (! in_array($stage, $stages, true)) {
             throw new \InvalidArgumentException("Unknown stage {$stage}");
+        }
+        if (($hold = self::pumpHold($trip, $stage)) !== null) {
+            // The GPS check runs every half minute: it asks again, and the log is not filled with the same refusal.
+            if ($source !== LiveTripStageEvent::GPS) {
+                $this->log($trip, $stage, 'end', $at, $source, false, $hold, $lat, $lng);
+            }
+
+            return false;
         }
 
         return DB::transaction(function () use ($trip, $stage, $at, $source, $lat, $lng, $note, $stages, $gapMinutes) {

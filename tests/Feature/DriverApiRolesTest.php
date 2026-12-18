@@ -61,6 +61,7 @@ class DriverApiRolesTest extends TestCase
         $cols['actual_insp_start'] = $at->copy();
         $trip->forceFill($cols)->save();
         $this->trip = $trip->fresh();
+        LiveOrderPumpSchedule::where('order_id', $trip->order_id)->update(['actual_install_end' => ScheduleClock::now()->subMinutes(10)]);
 
         // The pump job: plant QC done, on the way to the site. Its operator is the DCO of RMB (role operator).
         $pump->forceFill(['operator_id' => $this->dco->id])->save();

@@ -7,6 +7,7 @@ use App\Models\Driver;
 use App\Models\DriverLocationPing;
 use App\Models\DriverTransitMixer;
 use App\Models\LiveForecastNotification;
+use App\Models\LiveOrderPumpSchedule;
 use App\Models\LiveOrderSchedule;
 use App\Models\LiveTripStageEvent;
 use App\Models\LiveVehiclePosition;
@@ -72,6 +73,8 @@ class DriverApiStagesTest extends TestCase
             $t->forceFill($cols)->save();
             $this->trips[$i] = $t->fresh();
         }
+        // The pump of these orders is installed: these tests are about the taps, not the pump (see PumpHoldTest).
+        LiveOrderPumpSchedule::whereIn('order_id', collect($this->trips)->pluck('order_id'))->update(['actual_install_end' => ScheduleClock::now()->subMinutes(5)]);
         LiveTripStageEvent::where('trip_type', 'truck')->whereIn('trip_id', collect($this->trips)->pluck('id'))->delete();
         WialonUnit::where('vehicle_type', 'mixer')->where('vehicle_id', $this->truck->id)->delete();
         $this->driver->forceFill(['active_vehicle_type' => null, 'active_vehicle_id' => null])->save();

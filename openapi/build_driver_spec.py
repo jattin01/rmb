@@ -43,6 +43,8 @@ needs the Optimizer's address as its base URL.
 On a **truck** trip of an order that has a QC technician, the driver does not close plant `qc` or the site inspection `insp`: the technician does (an order with no technician: the driver closes every stage as before). A stage another login records has no button: `nextAction.kind` is `none`, `nextAction.waitingFor` names the login, and a tap answers
 `403 STAGE_NOT_YOURS`. Dispatch can record any stage.
 
+A **truck** cannot start pouring before the pump of its order is installed: finishing the site inspection `insp` starts pouring, so while the order's pump install is not complete the truck stays at `insp`, has no button (`nextAction.kind` is `none`, `nextAction.waitingFor` is `pump`) and a tap answers `409 WAITING_FOR_PUMP`. An order with no pump job is not held.
+
 **Not used by the Optimizer** (answered with an empty result so no screen breaks): cash on delivery, delivery note
 signature, chat and support, hand over of a trip.
 
@@ -88,6 +90,7 @@ def qc_paths():
             'operationId': 'post_qc_trip_stage', 'summary': 'Finish plant QC or the site inspection, with the readings', 'tags': ['QC technician'],
             'description': 'Finishes `qc` or `insp` and starts the next stage. Only the current stage can be finished (`STAGE_MISMATCH`); any other stage is `403 STAGE_NOT_YOURS`. '
                            'At the site inspection of a **truck** trip `slumpMm` (0-300) and `temperatureC` (0-60) are required, `cubes` and `remarks` are optional (`422 VALIDATION_ERROR`, `fields`). '
+                           'A truck whose order has a pump that is not installed yet cannot finish `insp`: `409 WAITING_FOR_PUMP`. '
                            'Retry-safe: the same stage again is `200` with `alreadyDone: true` and no second reading.',
             'parameters': [type_param, id_param],
             'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'required': ['stage'], 'properties': {

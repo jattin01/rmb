@@ -66,6 +66,9 @@ class OrderStages
                 return $this->stages->start($job, $at, $source) ? null : 'This trip has already started.';
             case 'finish':
                 $stage = (string) ($in['stage'] ?? '');
+                if (($hold = TripStages::pumpHold($job, $stage)) !== null && TripStages::current($job) === $stage) {
+                    return $hold . ' Record the pump install first.';
+                }
 
                 return $this->stages->finish($job, $stage, $at, $source) ? null : 'That stage is not the current one, or it is already recorded.';
             case 'correct':

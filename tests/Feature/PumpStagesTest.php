@@ -163,6 +163,8 @@ class PumpStagesTest extends TestCase
             'actual_insp_start' => $this->now->copy()->subMinutes(19)])->save();
         $this->trip = $this->trip->fresh();
         $this->assertSame('insp', TripStages::current($this->trip));
+        // The pump of the order is installed: a truck cannot start pouring before (see PumpHoldTest).
+        LiveOrderPumpSchedule::where('order_id', $this->trip->order_id)->update(['actual_install_end' => $this->now->copy()->subMinutes(10)]);
     }
 
     public function test_pouring_starts_when_the_truck_stands_within_15_m_of_its_pump_for_a_minute(): void

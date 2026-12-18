@@ -384,6 +384,13 @@ class DriverTrips
             }
         }
 
+        // A truck at its site inspection waits for the pump to be installed: no button, the app shows what it waits for.
+        if ($enabled && $a['kind'] === 'finish_stage' && TripStages::pumpHold($trip, $a['stage']) !== null) {
+            $waitingFor = 'pump';
+            $a = ['kind' => 'none', 'label' => 'Waiting for the pump to be installed', 'stage' => $a['stage']];
+            $enabled = false;
+        }
+
         return $a + [
             'enabledAt'           => null,
             'enabled'             => $enabled,
@@ -494,6 +501,10 @@ class DriverTrips
         if ($current !== $stage) {
             $label = $this->stageTexts(self::typeOf($trip), $current, $trip, null)[0];
             throw new DriverAppException('STAGE_MISMATCH', 'This trip is at "' . $label . '". Refresh the trip.', 409, ['currentStage' => $current]);
+        }
+
+        if (($hold = TripStages::pumpHold($trip, $stage)) !== null) {
+            throw new DriverAppException('WAITING_FOR_PUMP', $hold, 409, ['stage' => $stage]);
         }
 
         $this->stages->finish($trip, $stage, $at, LiveTripStageEvent::DRIVER, $lat, $lng);
