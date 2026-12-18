@@ -19,6 +19,7 @@ class DubaiClockTest extends TestCase
         'app/Http/Controllers/DashboardController.php',
         'app/Helpers/OrderHelper.php',
         'app/Http/Controllers/API/LiveOrderController.php',
+        'app/Http/Controllers/CustomerProjectController.php',
     ];
 
     protected function tearDown(): void

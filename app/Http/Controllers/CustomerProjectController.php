@@ -28,8 +28,8 @@ class CustomerProjectController extends Controller
             $projects = CustomerProject::select("id AS value", "name AS label") -> where([
                 ['status', ConstantHelper::ACTIVE],
                 ['customer_id', $customerId],
-                ['start_date', '<=', Carbon::now()],
-                ['end_date', '>=', Carbon::now()],
+                ['start_date', '<=', \App\Helpers\ScheduleClock::now()],
+                ['end_date', '>=', \App\Helpers\ScheduleClock::now()],
             ]) -> get();
             return array(
                 'data' => array(
