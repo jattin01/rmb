@@ -163,6 +163,18 @@ class TripStages
         return $done;
     }
 
+    public const TRUCK_HOLD_MESSAGE = 'The trucks of this order have not finished pouring. The pump pouring ends with the last truck.';
+
+    /** A pump that is pouring while a truck of its order has not finished pouring (not started or still pouring): the pump driver cannot end it yet. */
+    public static function pumpAwaitsTruck(Model $trip): bool
+    {
+        if (! $trip instanceof LiveOrderPumpSchedule || self::current($trip) !== 'pouring') {
+            return false;
+        }
+
+        return LiveOrderSchedule::where('order_id', $trip->order_id)->where('status', 'Active')->whereNull('actual_pouring_end')->exists();
+    }
+
     /** A truck that has ended its site inspection and has not started pouring: it waits for the pump install. */
     public static function waitingForPump(Model $trip): bool
     {

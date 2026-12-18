@@ -131,6 +131,7 @@ Details of every call: the Swagger console.
 | `STAGE_MISMATCH` | 409 | not the current stage (`currentStage`): refresh the trip |
 | `STAGE_NOT_YOURS` | 403 | the stage is recorded by another login (the QC technician); Dispatch can record it |
 | `WAITING_FOR_PUMP` | 409 | the truck is at `waiting_for_pump`: pouring cannot start before the pump of its order is installed (`nextAction.waitingFor` is `pump`) |
+| `WAITING_FOR_TRUCK` | 409 | the pump job is at pouring and a truck of its order has not finished pouring (not started, or still pouring): the pump pouring cannot be ended (`nextAction.waitingFor` is `truck`, `kind` is `none`); it ends with the last truck |
 | `NOT_QC_TECHNICIAN` | 403 | the login is not a QC technician (the `qc/*` calls) |
 | `REJECTION_NOT_ALLOWED` | 409 | the load has not reached the site |
 | `NOT_AVAILABLE` | 409 / 404 | the part is not used by the Optimizer |

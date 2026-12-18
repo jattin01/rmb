@@ -372,6 +372,8 @@ class DriverTrips
             }
         } elseif ($stage === self::WAITING_FOR_PUMP) {
             $a = ['kind' => 'none', 'label' => 'Waiting for the pump to be installed', 'stage' => $stage];
+        } elseif ($stage === 'pouring' && TripStages::pumpAwaitsTruck($trip)) {
+            $a = ['kind' => 'none', 'label' => 'Waiting for the trucks to finish pouring', 'stage' => $stage];
         } else {
             $label = $this->stageTexts($type, $stage, $trip, null)[1];
             $a = ['kind' => 'finish_stage', 'label' => $label, 'stage' => $stage];
@@ -382,6 +384,9 @@ class DriverTrips
 
         // A stage another login records (the QC technician): no button, the app shows who it waits for.
         $waitingFor = $stage === self::WAITING_FOR_PUMP ? 'pump' : null;
+        if ($stage === 'pouring' && ! $enabled && $a['kind'] === 'none' && TripStages::pumpAwaitsTruck($trip)) {
+            $waitingFor = 'truck';
+        }
         if ($driver && $enabled) {
             $due = $a['stage'] ?? $stage;
             if (! self::owns($driver, $due, $trip)) {
@@ -500,6 +505,9 @@ class DriverTrips
         }
         if ($current === self::WAITING_FOR_PUMP) {
             throw new DriverAppException('WAITING_FOR_PUMP', TripStages::PUMP_HOLD_MESSAGE, 409, ['stage' => $stage]);
+        }
+        if ($current === $stage && $stage === 'pouring' && TripStages::pumpAwaitsTruck($trip)) {
+            throw new DriverAppException('WAITING_FOR_TRUCK', TripStages::TRUCK_HOLD_MESSAGE, 409, ['stage' => $stage]);
         }
         if ($current !== $stage) {
             $label = $this->stageTexts(self::typeOf($trip), $current, $trip, null)[0];

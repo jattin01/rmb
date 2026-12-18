@@ -290,6 +290,33 @@ class PumpHoldTest extends TestCase
         $this->assertSame('Pouring started with the first truck.', $event->note);
     }
 
+    public function test_the_pump_driver_cannot_end_pouring_before_a_truck_has_poured(): void
+    {
+        $this->installEnds(null, $this->now->copy()->subMinutes(30));
+        $job = $this->job();
+        $this->assertSame('pouring', TripStages::current($job));
+        $this->assertTrue(TripStages::pumpAwaitsTruck($job), 'the pump pours and no truck has started pouring');
+
+        $other = $this->otherTruck(false);                       // trip 2, not started
+        $this->stages()->finish($this->trip, 'insp', $this->now->copy()->subMinutes(4), LiveTripStageEvent::DRIVER);
+        $this->assertTrue(TripStages::pumpAwaitsTruck($this->job()), 'trip 1 pours, trip 2 has not started: the pump stays');
+
+        $other->forceFill(['status' => 'Inactive'])->save();
+        $this->assertTrue(TripStages::pumpAwaitsTruck($this->job()), 'trip 1 still pours');
+        $this->stages()->finish($this->trip(), 'pouring', $this->now->copy()->subMinutes(1), LiveTripStageEvent::DRIVER);
+        $this->assertFalse(TripStages::pumpAwaitsTruck($this->job()), 'the last truck is done');
+    }
+
+    public function test_a_pump_that_is_not_pouring_or_an_order_without_trucks_has_nothing_to_wait_for(): void
+    {
+        $this->assertFalse(TripStages::pumpAwaitsTruck($this->job()), 'still installing');
+        $this->assertFalse(TripStages::pumpAwaitsTruck($this->trip()), 'a truck is never held by this');
+        $this->installEnds(null, $this->now->copy()->subMinutes(30));
+        $this->trip()->forceFill(['status' => 'Inactive'])->save();
+
+        $this->assertFalse(TripStages::pumpAwaitsTruck($this->job()));
+    }
+
     public function test_a_later_truck_does_not_move_the_pump_start(): void
     {
         $this->installEnds(null, $this->now->copy()->subMinutes(30));
