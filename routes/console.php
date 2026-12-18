@@ -87,6 +87,77 @@ Artisan::command('erp:check {--no-network : Skip the DNS, TCP and TLS checks} {-
     return $failed ? 1 : 0;
 })->purpose('Run the 20 acceptance checks of the RMB ERP integration document');
 
+/*
+| ERP, for looking at the screens without the real key: fills erp_records from the mock ERP (a copy of RMB's API with made-up
+| records) inside this process, so no web address or .env change is needed. Then open Settings > ERP, choose the companies and
+| the stations, and read again. Not in production, and not while a real ERP key is saved (the records would be mixed).
+| --clear removes the records.
+*/
+Artisan::command('erp:mock-sync {--clear : Remove the ERP records instead}', function () {
+    if (app()->environment('production')) {
+        $this->error('Not in production.');
+
+        return 1;
+    }
+    if (\App\Models\ErpSetting::current()->exists && filled(\App\Models\ErpSetting::current()->api_key)) {
+        $this->error('A real ERP key is saved in Settings > ERP: the mock records would be mixed with real ones.');
+
+        return 1;
+    }
+    if ($this->option('clear')) {
+        $n = \App\Models\ErpRecord::count();
+        \App\Models\ErpRecord::query()->delete();
+        $this->info("{$n} ERP record(s) removed.");
+
+        return 0;
+    }
+    config(['erp.base_url' => 'https://erp.mock', 'erp.api_key' => 'mock-key', 'erp.mock.key' => 'mock-key', 'erp.requests_per_minute' => 1000]);
+    \Illuminate\Support\Facades\Http::fake(function (\Illuminate\Http\Client\Request $request) {
+        $parts = parse_url($request->url());
+        parse_str($parts['query'] ?? '', $query);
+        $resource = basename($parts['path']);
+        $inner = \Illuminate\Http\Request::create('/x', 'GET', $query, [], [], ['HTTP_X_API_KEY' => $request->header('X-API-Key')[0] ?? '']);
+        $response = app(\App\Http\Controllers\Erp\ErpMockController::class)->index($inner, $resource);
+
+        return \Illuminate\Support\Facades\Http::response($response->getContent(), $response->getStatusCode());
+    });
+    $settings = new \App\Models\ErpSetting(['enabled' => true]);
+    $r = (new \App\Services\Erp\ErpSync(\App\Services\Erp\ErpClient::forSettings($settings)))->run($settings);
+    $this->line($r['message']);
+    $this->info('Now open Settings > ERP: choose the company of RMBG and RMBR and of each station, then run this command again to link.');
+
+    return $r['ok'] ? 0 : 1;
+})->purpose('Fill the ERP records from the mock ERP (local look at the screens, no key needed)');
+
+/*
+| ERP: a read-only look at what the ERP really gives (counts per company, status values, stations of the fleet, contacts, what matches
+| ours, whether only changed records can be read). Run it once the key is saved. Writes nothing here, sends nothing to the ERP.
+*/
+Artisan::command('erp:explore', function () {
+    $settings = \App\Models\ErpSetting::current();
+    if (! $settings->hasKey()) {
+        $this->error('The ERP key is not saved in Settings > ERP.');
+
+        return 1;
+    }
+    try {
+        $sections = (new \App\Services\Erp\ErpExplore(\App\Services\Erp\ErpClient::forSettings($settings)))->run();
+    } catch (\App\Services\Erp\ErpException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+    foreach ($sections as $title => $lines) {
+        $this->newLine();
+        $this->info($title);
+        foreach ($lines as $line) {
+            $this->line('  ' . $line);
+        }
+    }
+
+    return 0;
+})->purpose('Show what the ERP really gives: counts, status values, stations, contacts, matches, changed-records support');
+
 Artisan::command('driver:notify', function () {
     $written = app(\App\Services\DriverApp\DriverNotifier::class)->run();
     $this->info($written . ' driver notification(s) written.');

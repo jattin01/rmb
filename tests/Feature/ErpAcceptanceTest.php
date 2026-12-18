@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Erp\ErpMockController;
+use App\Models\ErpRecord;
 use App\Models\ErpSetting;
 use App\Services\Erp\ErpAcceptance;
 use App\Services\Erp\ErpClient;
@@ -122,5 +123,60 @@ class ErpAcceptanceTest extends TestCase
 
         $this->assertSame(1, Artisan::call('erp:check', ['--no-network' => true]));
         $this->assertStringContainsString('key is not saved', Artisan::output());
+    }
+
+    public function test_the_mock_sync_command_fills_the_records_for_a_local_look_and_refuses_a_real_key(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('erp_records')) {
+            $this->markTestSkipped('Needs the ERP migrations.');
+        }
+        DB::table('erp_records')->delete();
+        DB::table('erp_settings')->delete();
+
+        $this->assertSame(0, Artisan::call('erp:mock-sync'));
+        $this->assertSame(620, ErpRecord::where('resource', 'customers')->count());
+        $this->assertSame(24, ErpRecord::where('resource', 'truck-mixers')->count());
+        $this->assertSame(8, ErpRecord::where('resource', 'pumps')->count());
+        $this->assertSame(0, DB::table('erp_settings')->count(), 'nothing is saved in the settings');
+
+        ErpSetting::create(['api_key' => 'a-real-key']);
+        $this->assertSame(1, Artisan::call('erp:mock-sync'));
+        $this->assertStringContainsString('real ERP key', Artisan::output());
+        $this->assertSame(1, Artisan::call('erp:mock-sync', ['--clear' => true]), 'records are not removed while a real key is saved');
+        $this->assertGreaterThan(0, ErpRecord::count());
+
+        ErpSetting::query()->delete();
+        $this->assertSame(0, Artisan::call('erp:mock-sync', ['--clear' => true]));
+        $this->assertSame(0, ErpRecord::count());
+    }
+
+    public function test_explore_shows_what_the_erp_gives_without_writing_anything(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('erp_settings')) {
+            $this->markTestSkipped('Needs the ERP migrations.');
+        }
+        DB::table('erp_settings')->delete();
+        ErpSetting::create(['api_key' => self::KEY, 'base_url' => 'https://erp.test', 'enabled' => false]);
+        $before = ErpRecord::count();
+        $sections = (new \App\Services\Erp\ErpExplore(new ErpClient(fn () => null, null, 'https://erp.test', self::KEY)))->run();
+
+        $text = collect($sections)->map(fn ($lines, $title) => $title . "
+" . implode("
+", $lines))->implode("
+");
+        $this->assertStringContainsString('customers', $text);
+        $this->assertStringContainsString('RMBG 310, RMBR 310', $text);
+        $this->assertStringContainsString('SALES_CUS_CUSTOMER_STATUS ACTIVE 620', $text);
+        $this->assertStringContainsString('current station', $text);
+        $this->assertStringContainsString('transferred (current station is not the registered one): 1', $text, 'the first mock truck was transferred');
+        $this->assertStringContainsString('SALES_PM_MOBNO_1 filled 40', $text);
+        $this->assertStringContainsString('product codes in more than one company context', $text);
+        $this->assertStringContainsString('No created or updated date field in the truck-mixers records', $text, 'the mock trucks have no updated-date field, and it says so');
+        $this->assertSame($before, ErpRecord::count(), 'nothing is written');
+
+        Cache::flush();
+        $this->assertSame(0, Artisan::call('erp:explore'));
+        $this->assertStringContainsString('How many ERP records match one of ours', Artisan::output());
+        $this->assertStringNotContainsString(self::KEY, Artisan::output());
     }
 }
