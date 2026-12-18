@@ -15,22 +15,23 @@ class LiveOrderHelper
     /** Most hours one trip bar can span on the Live Schedule page (the page shows one 28-hour operating day). */
     private const MAX_GRAPH_HOURS = 30;
 
-    public static function getLiveOrderMarker() : float
+    /**
+     * Where the black "now" line of the Live Schedule sits, in pixels from the left of the page: the width of the orders column plus
+     * 1.5 px for every minute since the chart starts. The clock is the company's (Dubai), the same as every planned and actual time,
+     * and the chart starts where its first column starts (the start of the shift of the viewed day). 0 while the viewed day has not
+     * started. (It used to count from 18:30 UTC, the midnight of India, so the line ran 1.5 hours ahead of Dubai.)
+     */
+    public static function getLiveOrderMarker(?Carbon $chartStart = null) : float
     {
-        $currentDateTime = Carbon::parse();
-        $currentDateResetTime = Carbon::parse() -> setTime(18, 30) -> subDay();
-
-        // $diffInMinutes = $currentDateTime -> diffInMinutes($currentDateResetTime, false);
-        $diffInMinutes = $currentDateResetTime -> diffInMinutes($currentDateTime, false);
+        $now = \App\Helpers\ScheduleClock::now();
+        $start = $chartStart ? $chartStart->copy() : $now->copy()->startOfDay();
+        $diffInMinutes = $start->diffInMinutes($now, false);
 
         if ($diffInMinutes < 0) {
             return 0;
-        } else if ($diffInMinutes == 0) {
-            return ConstantHelper::LIVE_MARKER_DEFAULT_MARGIN;
-        } else {
-            return ConstantHelper::LIVE_MARKER_DEFAULT_MARGIN + ($diffInMinutes * ConstantHelper::PER_MIN_MARKER_MARGIN);
         }
 
+        return ConstantHelper::LIVE_MARKER_DEFAULT_MARGIN + ($diffInMinutes * ConstantHelper::PER_MIN_MARKER_MARGIN);
     }
     public static function orderGraphData(array $data, string $startTime, string $endTime, string $deliveryDate, int $totalTrips, array $fullSchedule): array
     {

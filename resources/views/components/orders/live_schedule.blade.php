@@ -78,7 +78,7 @@
                                 <span class="calender-img">
                                     <img src="{{ asset('assets/img/calender-img.svg') }}" alt="">
                                 </span>
-                                {{ Carbon\Carbon::now()->format('l, d F, Y') }}
+                                {{ \App\Helpers\ScheduleClock::now()->format('l, d F, Y') }}
                             </button>
 
 

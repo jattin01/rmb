@@ -1691,7 +1691,7 @@ class OrderController extends Controller
             $shiftEnd = Carbon::parse($shiftTimings['start_time'])->addHours(27)->addMinutes(59)->format("H:i");
 
             $slots = CommonHelper::divideTimeEqually($shiftStart, $shiftEnd, $request->schedule_date);
-            $liveMarkerMargin = LiveOrderHelper::getLiveOrderMarker();
+            $liveMarkerMargin = LiveOrderHelper::getLiveOrderMarker(Carbon::parse($shiftTimings['start_time']));
 
             $orders = LiveOrder::with('schedule', 'pump_schedule', 'order_temp_control')
                 ->byCompanyScheduleDate($request->company_id, $shiftTimings['start_time'], $shiftTimings['end_time'])
