@@ -7,8 +7,9 @@
 | or in a message. Until RMB gives the key, the "mock ERP" below answers like the real API so work can go on.
 */
 return [
-    // rmb-api.rmbreadymix.com is the hostname RMB confirmed (the first page of their document has a typo).
-    'base_url' => env('ERP_BASE_URL', 'https://rmb-api.rmbreadymix.com'),
+    // api-rmb.rmbreadymix.com is the hostname in RMB's v3.0 document (22 Dec 2026) and the one that answers;
+    // rmb-api.rmbreadymix.com (named in the v2.0 sections) does not resolve.
+    'base_url' => env('ERP_BASE_URL', 'https://api-rmb.rmbreadymix.com'),
     'api_key'  => env('ERP_API_KEY'),
 
     'timeout'         => (int) env('ERP_TIMEOUT', 30),

@@ -74,8 +74,10 @@ class ErpSyncTest extends TestCase
             $body = $response->getContent();
             if ($this->customerLimit !== null && $resource === 'customers' && $response->getStatusCode() === 200) {
                 $json = json_decode($body, true);
+                $before = count($json['data']);
                 $json['data'] = array_values(array_filter($json['data'], fn ($r) => (int) substr($r['SALES_CUS_CUSTOMER_NAME'], 14) <= $this->customerLimit));
-                $json['total'] = count($json['data']);
+                // the total of the whole list (all pages), less the rows this page lost
+                $json['total'] -= $before - count($json['data']);
                 $body = json_encode($json);
             }
 

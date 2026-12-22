@@ -107,12 +107,21 @@ class ErpSync
         // Records with a company are read one company at a time; trucks and pumps in one read.
         $reads = $def['company'] ? collect((array) config('erp.companies'))->mapWithKeys(fn ($c) => [$c => [$def['company'] => $c]])->all() : [self::NO_COMPANY => []];
 
+        // API v3.0 (22 Dec 2026) answers 400 "Unsupported query parameter" to every filter: the whole list is read once
+        // (or an exception: a half-read list must not remove anything) and split by company here.
+        $byCompany = null;
+        if ($def['company']) {
+            $byCompany = [];
+            foreach ($this->client->all($resource) as $row) {
+                $byCompany[(string) ($row[$def['company']] ?? '')][] = $row;
+            }
+        }
+
         foreach ($reads as $erpCompany => $filter) {
             $known = ErpRecord::where('resource', $resource)->where('erp_company_code', $erpCompany)->get()->keyBy('erp_code');
             $seen = [];
 
-            // The whole list of this company, or an exception: a half-read list must not remove anything.
-            foreach ($this->client->all($resource, $filter) as $row) {
+            foreach ($byCompany !== null ? ($byCompany[$erpCompany] ?? []) : $this->client->all($resource, $filter) as $row) {
                 $code = $this->code($row, $def);
                 if ($code === '') {
                     continue;
