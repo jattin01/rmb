@@ -141,6 +141,37 @@ class PhonePositionAndPushTest extends TestCase
         $this->assertSame('wialon', $find()['source']);
     }
 
+    // ---------------------------------------------------------------- the live screens (Firestore)
+
+    public function test_a_truck_that_the_phone_drives_is_published_to_the_live_screens_and_a_truck_with_a_live_unit_is_not(): void
+    {
+        $trip = LiveOrderSchedule::where('status', 'Active')->where('group_company_id', $this->company)->whereHas('order')->latest('id')->first();
+        $driver = Driver::where('status', 'Active')->where('group_company_id', $this->company)->first();
+        if (! $trip || ! $driver) {
+            $this->markTestSkipped('Needs a live trip and a driver of the company.');
+        }
+        $driver->forceFill(['active_vehicle_type' => 'truck', 'active_vehicle_id' => $this->truck->id]);
+        $sink = new class implements \App\Services\Wialon\LocationSink {
+            public array $seen = [];
+            public function publish(array $fresh): void { array_push($this->seen, ...$fresh); }
+            public function finished(array $trips): void {}
+        };
+        $this->app->instance(\App\Services\Wialon\LocationSink::class, $sink);
+        $point = ['latitude' => 25.2, 'longitude' => 55.3, 'speed' => 10.0, 'heading' => 90.0, 'recorded_at' => ScheduleClock::now()->subMinute()->format('Y-m-d H:i:s')];
+
+        (new \App\Services\DriverApp\PhoneLocation())->record($driver, $trip, [$point]);   // no unit: the phone drives
+
+        $this->assertCount(1, $sink->seen);
+        $this->assertSame('phone', $sink->seen[0]['source']);
+        $this->assertSame($trip->id, $sink->seen[0]['trip']->id);
+        $this->assertEquals(36.0, $sink->seen[0]['speed']);
+
+        $this->unit(1);   // a live GPS unit: the phone does not publish
+        $sink->seen = [];
+        (new \App\Services\DriverApp\PhoneLocation())->record($driver, $trip, [['recorded_at' => ScheduleClock::now()->format('Y-m-d H:i:s')] + $point]);
+        $this->assertSame([], $sink->seen);
+    }
+
     // ---------------------------------------------------------------- push
 
     private function driverWithDevices(): Driver

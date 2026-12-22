@@ -21,7 +21,7 @@ The Optimizer schedules the concrete deliveries (orders → trips on mixers and 
 ## 2. What to change in the app (checklist)
 
 1. **Base URL** → `https://rmb.testingenv.co.in/api/driver/v1`.
-2. **App ID / bundle ID** `com.rmb.driver` (Android and iOS). Use a **different** ID from the Cash app's driver app.
+2. **App ID / bundle ID** `com.rmbreadymix.driver` (Android and iOS). Use a **different** ID from the Cash app's driver app.
 3. **Firebase**: use the files of the new project **RMB Optimizer** (`rmb-optimizer`) — `google-services.json` and `GoogleService-Info.plist`. Remove the Cash app's Firebase files. Keep the file names as they are.
 4. **Nothing else in the screens.** The server tells the app what to show:
    - `GET app/config` → the stages and their button texts (`stages.truck`, `stages.pump`), `podRequired: false`, `plantConfirms: false`, GPS interval (`locationIntervalSeconds`, 20 s) and batch size (`locationBatchMax`, 100).

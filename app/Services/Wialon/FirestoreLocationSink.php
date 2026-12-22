@@ -52,7 +52,7 @@ class FirestoreLocationSink implements LocationSink
                     'speed_kmh'              => $f['speed'],
                     'recorded_at'            => $f['at']->format('Y-m-d H:i:s'),
                     'recorded_ts'            => $f['ts'] ?? null,   // Wialon's own unix time: the screens tell how old it is
-                    'source'                 => 'wialon',
+                    'source'                 => $f['source'] ?? 'wialon',
                     'current_activity'       => self::activity($trip),
                     'is_show_on_map'         => true,
                 ], ['merge' => true]);

@@ -5,10 +5,15 @@ namespace App\Services\DriverApp;
 use App\Helpers\ScheduleClock;
 use App\Models\Driver;
 use App\Models\DriverLocationPing;
+use App\Models\LiveOrderSchedule;
 use App\Models\LiveVehiclePosition;
+use App\Models\TransitMixer;
 use App\Models\WialonSetting;
 use App\Models\WialonUnit;
+use App\Services\Wialon\LocationSink;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The GPS points the driver app sends.
@@ -69,9 +74,36 @@ class PhoneLocation
                     'received_at'      => ScheduleClock::now(),
                 ]);
             }
+            $this->publish($activeTrip, $vehicleId, $kind, end($points));
         }
 
         return ['stored' => $stored, 'asVehiclePosition' => $asPosition];
+    }
+
+    /**
+     * A truck that is tracked by the phone is shown on the live screens (Firestore) like a Wialon truck: the newest point
+     * of the batch goes to the same sink. Pumps are not shown on those screens. A failure never breaks the app's request.
+     */
+    private function publish(?Model $trip, int $vehicleId, string $kind, array $point): void
+    {
+        if ($kind !== 'mixer' || ! $trip instanceof LiveOrderSchedule) {
+            return;
+        }
+        try {
+            $vehicle = TransitMixer::withoutGlobalScopes()->find($vehicleId);
+            if (! $vehicle) {
+                return;
+            }
+            $at = Carbon::parse($point['recorded_at'], ScheduleClock::timezone());
+            app(LocationSink::class)->publish([[
+                'kind' => 'mixer', 'trip' => $trip, 'vehicle' => $vehicle, 'lat' => (float) $point['latitude'], 'lng' => (float) $point['longitude'],
+                'speed' => isset($point['speed']) ? round((float) $point['speed'] * 3.6, 1) : null,
+                'course' => isset($point['heading']) ? (int) round((float) $point['heading']) : null,
+                'at' => $at, 'ts' => $at->timestamp, 'source' => 'phone',
+            ]]);
+        } catch (\Throwable $e) {
+            Log::warning('[Phone] live position not published: ' . $e->getMessage());
+        }
     }
 
     /** The phone is the vehicle's position when it has no GPS unit, or its unit has been silent longer than the company's silent minutes. */

@@ -21,7 +21,7 @@ It does **not** place orders (orders go through RMB's ERP), has no sign-up, no p
 ## 2. What to change in the Cash customer app (checklist)
 
 1. **Base URL** -> `https://rmb.testingenv.co.in/api/customer/v1`. A separate system: own server, users, tokens.
-2. **Firebase:** its own project and app ID (push only). The key is set on the server (`FIREBASE_CUSTOMER_CREDENTIALS`); nothing is sent until it is.
+2. **App ID / bundle ID** `com.rmbreadymix.customer` (Android and iOS), different from the Cash customer app. **Firebase:** its own project and app ID (push only). The key is set on the server (`FIREBASE_CUSTOMER_CREDENTIALS`); nothing is sent until it is.
 3. **Theme** (RMB Optimizer).
 4. **Sign-in = mobile number + 6-digit code.** `POST auth/sign-in` -> `POST auth/sign-in/verify-otp`. No passcode, no sign-up, no guest, no KYC. A number that is not a customer of RMB answers `404 CUSTOMER_NOT_FOUND` ("This number is not registered with RMB").
 5. **Hide the Cash screens listed below** (the Optimizer has no endpoint for them).
