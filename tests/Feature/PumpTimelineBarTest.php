@@ -41,6 +41,36 @@ class PumpTimelineBarTest extends TestCase
         $this->assertGreaterThan(60, $beforePouring, 'without the install the pouring part was drawn about an hour early');
     }
 
+    public function test_the_wait_between_the_install_and_the_pouring_is_empty_space_in_the_bar(): void
+    {
+        // Pump job 61 of the test order: a 10 minute install, then the pump waits 52 minutes for the first truck (pouring at 12:08).
+        $job = [
+            'id' => 61, 'pump' => 'TEST-PUMP-1',
+            'planned_qc_start' => '2026-12-29 10:50:33', 'planned_qc_end' => '2026-12-29 10:55:33', 'planned_qc_time' => 5,
+            'planned_travel_start' => '2026-12-29 10:56:33', 'planned_travel_end' => '2026-12-29 11:00:33', 'planned_travel_time' => 4,
+            'planned_insp_start' => '2026-12-29 11:01:33', 'planned_insp_end' => '2026-12-29 11:06:33', 'planned_insp_time' => 5,
+            'planned_install_start' => '2026-12-29 11:06:33', 'planned_install_end' => '2026-12-29 11:16:33', 'planned_install_time' => 10,
+            'planned_pouring_start' => '2026-12-29 12:08:33', 'planned_pouring_end' => '2026-12-29 14:13:33', 'planned_pouring_time' => 125,
+            'planned_cleaning_start' => '2026-12-29 14:14:33', 'planned_cleaning_end' => '2026-12-29 14:19:33', 'planned_cleaning_time' => 5,
+            'planned_return_start' => '2026-12-29 14:20:33', 'planned_return_end' => '2026-12-29 14:24:33', 'planned_return_time' => 4,
+            'actual_qc_start' => null, 'expected_qc_start' => null,
+        ];
+
+        $d = LiveOrderHelper::pumpScheduleData($job);
+
+        $this->assertEqualsWithDelta(52 * 1.5, $d['planned_pouring_gap_pixels'], 0.5, 'the 52 minutes of waiting are empty space (1.5 px a minute)');
+        $drawn = $d['planned_qc_pixels'] + $d['planned_travel_pixels'] + $d['planned_insp_pixels'] + $d['planned_install_pixels']
+            + $d['planned_travel_gap_pixels'] + $d['planned_insp_gap_pixels'] + $d['planned_install_gap_pixels'] + $d['planned_pouring_gap_pixels'];
+        $this->assertEqualsWithDelta(78 * 1.5, $drawn, 1.5, 'the pouring part starts 78 minutes after the QC start, as planned (12:08 against 10:50)');
+    }
+
+    public function test_the_planned_bars_do_not_carry_the_early_and_delay_parts_of_the_actual_times(): void
+    {
+        $blade = file_get_contents(resource_path('views/components/orders/live_schedule.blade.php'));
+
+        $this->assertSame(0, preg_match("/_(?:delay|early)_pixels'\]\)/", $blade), 'the actual bar under the planned bar shows early and late; the planned bar shows the plan only');
+    }
+
     public function test_the_cell_covers_the_return_part_that_the_bar_draws(): void
     {
         $d = LiveOrderHelper::pumpScheduleData($this->job());

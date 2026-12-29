@@ -431,16 +431,6 @@
                                                                                     </style>
                                                                                     <div class="progress constructions-chart chartmiddlelineDynamic{{ $pschResData['id'] }}"
                                                                                         style = "margin-left:{{ $pschResData['start_minutes'] . 'px' }};">
-                                                                                        @if ($pschResData['qc_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $pschResData['qc_delay_pixels'] ? $pschResData['qc_delay_pixels'] . 'px' : '10%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar pink"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -454,7 +444,7 @@
                                                                                             data-placement="bottom"
                                                                                             title="{{ Carbon\Carbon::parse($psch['planned_travel_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_travel_end'])->format('h:i A') . ' (' . $psch['planned_travel_time'] . ' mins)' }}"
                                                                                             role="progressbar"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_travel_pixels'] ? $pschResData['planned_travel_pixels'] . 'px' : '0%' }}"
+                                                                                            style="padding : 0%; margin-left: {{ $pschResData['planned_travel_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_travel_pixels'] ? $pschResData['planned_travel_pixels'] . 'px' : '0%' }}"
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                         <div class="progress-bar dark-green"
@@ -462,7 +452,7 @@
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
                                                                                             title="{{ Carbon\Carbon::parse($psch['planned_insp_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_insp_end'])->format('h:i A') . ' (' . $psch['planned_insp_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_insp_pixels'] ? $pschResData['planned_insp_pixels'] . 'px' : '0%' }}"
+                                                                                            style="padding : 0%; margin-left: {{ $pschResData['planned_insp_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_insp_pixels'] ? $pschResData['planned_insp_pixels'] . 'px' : '0%' }}"
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                         @if (! empty($pschResData['planned_install_pixels']))
@@ -471,7 +461,7 @@
                                                                                                 data-placement="bottom"
                                                                                                 title="{{ 'Install ' . Carbon\Carbon::parse($psch['planned_install_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_install_end'])->format('h:i A') . ' (' . $psch['planned_install_time'] . ' mins)' }}"
                                                                                                 role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $pschResData['planned_install_pixels'] . 'px' }}"
+                                                                                                style="padding : 0%; margin-left: {{ $pschResData['planned_install_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_install_pixels'] . 'px' }}"
                                                                                                 aria-valuemin="0"
                                                                                                 aria-valuemax="100"></div>
                                                                                         @endif
@@ -480,7 +470,7 @@
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
                                                                                             title="{{ Carbon\Carbon::parse($psch['planned_pouring_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_pouring_end'])->format('h:i A') . ' (' . $psch['planned_pouring_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_pouring_pixels'] ? $pschResData['planned_pouring_pixels'] . 'px' : '0%' }}"
+                                                                                            style="padding : 0%; margin-left: {{ $pschResData['planned_pouring_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_pouring_pixels'] ? $pschResData['planned_pouring_pixels'] . 'px' : '0%' }}"
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                         <div class="progress-bar nevy-blue"
@@ -488,7 +478,7 @@
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
                                                                                             title="{{ Carbon\Carbon::parse($psch['planned_cleaning_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_cleaning_end'])->format('h:i A') . ' (' . $psch['planned_cleaning_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_cleaning_pixels'] ? $pschResData['planned_cleaning_pixels'] . 'px' : '0%' }}"
+                                                                                            style="padding : 0%; margin-left: {{ $pschResData['planned_cleaning_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_cleaning_pixels'] ? $pschResData['planned_cleaning_pixels'] . 'px' : '0%' }}"
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                         <div class="progress-bar light-green"
@@ -496,7 +486,7 @@
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
                                                                                             title="{{ Carbon\Carbon::parse($psch['planned_return_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_return_end'])->format('h:i A') . ' (' . $psch['planned_return_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_return_pixels'] ? $pschResData['planned_return_pixels'] . 'px' : '0%' }}"
+                                                                                            style="padding : 0%; margin-left: {{ $pschResData['planned_return_gap_pixels'] ?? 0 }}px; width :  {{ $pschResData['planned_return_pixels'] ? $pschResData['planned_return_pixels'] . 'px' : '0%' }}"
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                     </div>
@@ -583,26 +573,6 @@
                                                                                     </style>
                                                                                     <div class="progress constructions-chart chartmiddlelineDynamic{{ $schResData['id'] }} ml"
                                                                                         style = "margin-left:{{ $schResData['start_minutes'] . 'px' }};">
-                                                                                        @if ($schResData['loading_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['loading_delay_pixels'] ? $schResData['loading_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
-                                                                                        @if ($schResData['loading_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['loading_early_pixels'] ? $schResData['loading_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar skyblue"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -612,26 +582,6 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['qc_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['qc_delay_pixels'] ? $schResData['qc_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
-                                                                                        @if ($schResData['qc_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['qc_early_pixels'] ? $schResData['qc_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar pink"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -641,26 +591,6 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['travel_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['travel_delay_pixels'] ? $schResData['travel_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
-                                                                                        @if ($schResData['travel_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['travel_early_pixels'] ? $schResData['travel_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar purple"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -670,27 +600,7 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['insp_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['insp_delay_pixels'] ? $schResData['insp_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
 
-                                                                                        @if ($schResData['insp_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['insp_early_pixels'] ? $schResData['insp_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar dark-green"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -700,27 +610,7 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['pouring_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['pouring_delay_pixels'] ? $schResData['pouring_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
 
-                                                                                        @if ($schResData['pouring_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['pouring_early_pixels'] ? $schResData['pouring_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar dark-blue"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -730,26 +620,6 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['cleaning_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['cleaning_delay_pixels'] ? $schResData['cleaning_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
-                                                                                        @if ($schResData['cleaning_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['cleaning_early_pixels'] ? $schResData['cleaning_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar nevy-blue"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"
@@ -759,27 +629,7 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
 
-                                                                                        @if ($schResData['return_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['return_delay_pixels'] ? $schResData['return_delay_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
 
-                                                                                        @if ($schResData['return_early_pixels'])
-                                                                                            <div class="progress-bar dark-blue"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Early"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $schResData['return_early_pixels'] ? $schResData['return_early_pixels'] . 'px' : '0%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
                                                                                         <div class="progress-bar light-green"
                                                                                             data-toggle="tooltip"
                                                                                             data-placement="bottom"

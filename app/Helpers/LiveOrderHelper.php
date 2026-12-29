@@ -667,6 +667,23 @@ class LiveOrderHelper
         // The pump is installed between the site inspection and the pouring (up to an hour or more). Without it the pouring
         // part of the bar sits that much too early on the timeline.
         $installPixels = 1.5 * ((int) ($value['planned_install_time'] ?? 0));
+        // The time between two stages is drawn as empty space, so every stage sits at its own planned start. The pump often waits for
+        // the first truck between its install and its pouring (an hour or more); without the space the pouring part sat that early.
+        $gapPixels = function (string $after, string $stage) use ($value): float {
+            if (empty($value["planned_{$after}_end"]) || empty($value["planned_{$stage}_start"])) {
+                return 0.0;
+            }
+            $seconds = Carbon::parse($value["planned_{$after}_end"])->diffInSeconds(Carbon::parse($value["planned_{$stage}_start"]), false);
+
+            return $seconds > 0 ? round(1.5 * $seconds / 60, 1) : 0.0;
+        };
+        $hasInstall = ! empty($value['planned_install_start']);
+        $gaps = [
+            'travel' => $gapPixels('qc', 'travel'), 'insp' => $gapPixels('travel', 'insp'),
+            'install' => $hasInstall ? $gapPixels('insp', 'install') : 0.0,
+            'pouring' => $gapPixels($hasInstall ? 'install' : 'insp', 'pouring'),
+            'cleaning' => $gapPixels('pouring', 'cleaning'), 'return' => $gapPixels('cleaning', 'return'),
+        ];
         $pourPixles = 1.5 * ((int) $value['planned_pouring_time']);
         $cleanPixels = 1.5 * ((int) $value['planned_cleaning_time']);
         $returnPixles = 1.5 * ((int) $value['planned_return_time']);
@@ -703,6 +720,8 @@ class LiveOrderHelper
             'planned_qc_pixels' => $qcPixles,
             'planned_travel_pixels' => $travelPixles,
             'planned_install_pixels' => $installPixels,
+            'planned_travel_gap_pixels' => $gaps['travel'], 'planned_insp_gap_pixels' => $gaps['insp'], 'planned_install_gap_pixels' => $gaps['install'],
+            'planned_pouring_gap_pixels' => $gaps['pouring'], 'planned_cleaning_gap_pixels' => $gaps['cleaning'], 'planned_return_gap_pixels' => $gaps['return'],
             'planned_pouring_pixels' => $pourPixles,
             'planned_insp_pixels' => $inspPixels,
             'planned_cleaning_pixels' => $cleanPixels,
