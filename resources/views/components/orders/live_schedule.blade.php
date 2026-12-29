@@ -2,7 +2,8 @@
 @section('content')
 <style>
     /* Actual bars and the status of a trip / order on the Live Schedule. The actual bar is drawn in the same row, right under the planned bar:
-       green = on time or early, red = late, indigo (hatched) = running. The planned bar is light where an actual bar exists. */
+       green = on time or early, red = late, indigo = running. The planned bar (top) and the actual bar (thin, below) use the same colour for
+       every stage. A stage that is running has a dark outline. */
     .actual-detail { display: block; font-size: 11px; color: #8a8a8a; margin-top: 1px; }
     .actual-badge { display: inline-block; font-size: 11.5px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px; background: #F3F3F1; color: #6f6f6f; }
     .actual-badge.actual-state-running { background: #ECECFB; color: #4B48C8; }
@@ -11,10 +12,9 @@
     .actual-layer { position: absolute; display: flex; align-items: center; height: 8px; z-index: 6; }
     .actual-layer .actual-seg { flex: 0 0 auto; height: 8px; border-right: 1px solid #fff; }
     .actual-layer .actual-gap { flex: 0 0 auto; height: 8px; }
-    .actual-layer .actual-running { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
+    .actual-layer .actual-running { box-shadow: inset 0 0 0 1px rgba(0,0,0,.55); }
     .actual-layer .actual-end { flex: 0 0 auto; width: 3px; height: 14px; border-radius: 2px; background: #146C43; }
     .actual-layer .actual-end-late { background: #D6293E; }
-    .plan-faded .constructions-chart .progress-bar { opacity: .38; }
 </style>
 <script>
     // The chart opens where the work is: the earliest bar on the screen (planned or actual), not at the start of the day.
@@ -162,10 +162,10 @@
                                             Delay</span>
                                         <span class="schedule-chartvalue mr-2"> <span class="dots-box early-start"></span>
                                             Early Start</span>
-                                        <span class="schedule-chartvalue mr-2"> <span class="dots-box" style="background:#3BCAFF; opacity:.4"></span>
-                                            Planned (light)</span>
                                         <span class="schedule-chartvalue mr-2"> <span class="dots-box" style="background:#3BCAFF"></span>
-                                            Actual (solid, below)</span>
+                                            Planned (top bar)</span>
+                                        <span class="schedule-chartvalue mr-2"> <span class="dots-box" style="background:#3BCAFF"></span>
+                                            Actual (thin bar below)</span>
                                     </div>
                                 </div>
 
@@ -500,6 +500,17 @@
                                                                                             aria-valuemin="0"
                                                                                             aria-valuemax="100"></div>
                                                                                     </div>
+                                                                                    @if (! empty($psch['actual_row']['layer']))
+                                                                                        @php($pact = $psch['actual_row'])
+                                                                                        <div class="actual-layer" style="left: {{ $pact['layer']['left'] }}px; top: 26px;">
+                                                                                            @foreach ($pact['segments'] as $seg)
+                                                                                                @if ($seg['gap_px'] > 0)
+                                                                                                    <div class="actual-gap" style="width: {{ $seg['gap_px'] }}px;"></div>
+                                                                                                @endif
+                                                                                                <div class="actual-seg {{ $seg['running'] ? 'actual-running' : '' }}" data-toggle="tooltip" data-placement="bottom" title="{{ $seg['title'] }}" style="width: {{ $seg['px'] }}px; background: {{ $seg['color'] }};"></div>
+                                                                                            @endforeach
+                                                                                        </div>
+                                                                                    @endif
                                                                                 </div>
 
                                                                                 <div class="stip-bgmainebox">

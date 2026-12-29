@@ -48,6 +48,68 @@ class PumpTimelineBarTest extends TestCase
         $this->assertSame(311, $d['total_minutes'], '10:24 to the end of the return at 15:35');
     }
 
+    /** The hour columns of the chart, 10 AM to 4 PM of that day. */
+    private function slots(): array
+    {
+        $out = [];
+        for ($h = 10; $h <= 16; $h++) {
+            $out[] = ['end_time_date' => date('Y-m-d h A', strtotime(sprintf('2026-12-29 %02d:00:00', $h)))];
+        }
+
+        return $out;
+    }
+
+    public function test_the_pump_job_has_an_actual_bar_from_its_actual_stage_times(): void
+    {
+        $job = $this->job() + [];
+        // What the server really had: QC 10:19:42, travel to 10:26:16, inspection to 10:35:06, a short install, pouring running.
+        $job += [
+            'actual_qc_end' => '2026-12-29 10:19:53', 'actual_travel_start' => '2026-12-29 10:20:53', 'actual_travel_end' => '2026-12-29 10:26:16',
+            'actual_insp_start' => '2026-12-29 10:27:16', 'actual_insp_end' => '2026-12-29 10:35:06',
+            'actual_install_start' => '2026-12-29 10:36:06', 'actual_install_end' => '2026-12-29 10:36:06',
+            'actual_pouring_start' => '2026-12-29 10:38:54', 'actual_pouring_end' => null,
+        ];
+        $job['actual_qc_start'] = '2026-12-29 10:19:42';
+
+        $row = LiveOrderHelper::actualRow($job, $this->slots(), 'pump');
+
+        $this->assertSame(['qc', 'travel', 'insp', 'install', 'pouring'], array_column($row['segments'], 'stage'), 'a pump job has no loading');
+        $this->assertTrue((bool) end($row['segments'])['running']);
+        $this->assertSame('running', $row['state']);
+        $this->assertNotNull($row['layer'], 'the bar is drawn in the pump row');
+        $this->assertEqualsWithDelta(28.5, $row['layer']['left'], 0.1, 'it starts 19 minutes into the 10 AM column, like the planned bar starts at 10:24');
+    }
+
+    public function test_the_actual_and_the_planned_bars_use_the_same_colour_for_every_stage(): void
+    {
+        $actual = (new \ReflectionClass(LiveOrderHelper::class))->getConstant('STAGE_COLORS');
+        $css = file_get_contents(public_path('assets/css/style.css'));
+        // the class each stage has on the planned bars of the chart
+        $planned = ['loading' => 'skyblue', 'qc' => 'pink', 'travel' => 'purple', 'insp' => 'dark-green', 'install' => 'yellow',
+            'pouring' => 'dark-blue', 'cleaning' => 'nevy-blue', 'return' => 'light-green'];
+
+        foreach ($planned as $stage => $class) {
+            $this->assertSame(1, preg_match('/\.constructions-chart \.' . preg_quote($class, '/') . '\s*\{\s*background:\s*(#[0-9A-Fa-f]{6})/', $css, $m), "no colour found for {$class}");
+            $this->assertSame(strtolower($m[1]), strtolower($actual[$stage]), "the {$stage} colour of the actual bar is the planned one");
+        }
+    }
+
+    public function test_a_truck_trip_still_starts_with_loading(): void
+    {
+        $trip = [
+            'planned_loading_start' => '2026-12-29 11:19:00', 'planned_return_end' => '2026-12-29 12:55:00',
+            'actual_loading_start' => '2026-12-29 10:22:09', 'actual_loading_end' => '2026-12-29 10:22:59',
+            'actual_qc_start' => '2026-12-29 10:23:59', 'actual_qc_end' => null,
+        ];
+
+        $row = LiveOrderHelper::actualRow($trip, $this->slots());
+
+        $this->assertSame(['loading', 'qc'], array_column($row['segments'], 'stage'));
+        $this->assertSame('#3BCAFF', $row['segments'][0]['color']);
+        $this->assertTrue($row['segments'][1]['running']);
+        $this->assertNotNull($row['layer']);
+    }
+
     public function test_a_pump_job_without_an_install_time_still_draws(): void
     {
         $job = $this->job();

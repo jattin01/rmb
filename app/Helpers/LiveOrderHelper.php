@@ -139,6 +139,8 @@ class LiveOrderHelper
                 //Set graph data
                 $data[$key]['pump_schedule'][$pumpKey]['resultData'] = $pumpScheduleData;
                 $data[$key]['pump_schedule'][$pumpKey]['stripe_data'] = $pumpScheduleStripeData;
+                // The actual bar of the pump job, drawn like a truck's (read only: from the actual stage times).
+                $data[$key]['pump_schedule'][$pumpKey]['actual_row'] = self::actualRow($pumpSch, $slots, 'pump');
             }
             //Order Main Graph
             $i=1;
@@ -180,7 +182,7 @@ class LiveOrderHelper
     }
 
     /** The colour of every stage on the chart (the same as the planned bars). */
-    private const STAGE_COLORS = ['loading' => '#3BCAFF', 'qc' => '#DF84FF', 'travel' => '#BC00FF', 'insp' => '#00C985', 'install' => '#F5C400', 'pouring' => '#6762F1', 'cleaning' => '#252198', 'return' => '#79E7C2'];
+    private const STAGE_COLORS = ['loading' => '#3BCAFF', 'qc' => '#DF84FF', 'travel' => '#BC00FF', 'insp' => '#00C985', 'install' => '#FFBA00', 'pouring' => '#6762F1', 'cleaning' => '#252198', 'return' => '#79E7C2'];
 
     /**
      * The actual bar and the status of one truck trip, from its actual stage times: every stage that has started is drawn from its actual
@@ -190,19 +192,23 @@ class LiveOrderHelper
      * @param array<int, array> $slots the hour columns of the chart
      * @return array{state: string, text: string, detail: ?string, result: ?string, startDiff: ?int, endDiff: ?int, layer: ?array, segments: array}
      */
-    public static function actualRow(array $v, array $slots): array
+    public static function actualRow(array $v, array $slots, string $type = 'truck'): array
     {
         $now = \App\Helpers\ScheduleClock::now();
         $tolerance = max(0, (int) config('wialon.forecast.tolerance_minutes', 10));
         $labels = \App\Services\Stages\OrderStages::LABELS;
-        $stages = ($v['cleaning_place'] ?? 'site') === 'plant' ? \App\Services\Stages\TripStages::PLANT_CLEANING_STAGES : \App\Services\Stages\TripStages::STAGES;
+        $pump = $type === 'pump';
+        // A truck trip starts with loading; a pump job has no loading, it starts with QC (and has the install stage).
+        $stages = $pump ? \App\Services\Stages\TripStages::PUMP_STAGES
+            : (($v['cleaning_place'] ?? 'site') === 'plant' ? \App\Services\Stages\TripStages::PLANT_CLEANING_STAGES : \App\Services\Stages\TripStages::STAGES);
+        $first = $stages[0];
         $label = fn (?int $m) => $m === null ? null : ($m > $tolerance ? 'late' : ($m < -$tolerance ? 'early' : 'on_time'));
         $minutes = fn (int $m) => \App\Helpers\DurationText::short($m);
 
-        $plannedStart = Carbon::parse($v['planned_loading_start']);
+        $plannedStart = Carbon::parse($v["planned_{$first}_start"]);
         $last = end($stages);
         $plannedEnd = Carbon::parse($v["planned_{$last}_end"] ?? $v['planned_return_end']);
-        $actualStart = ! empty($v['actual_loading_start']) ? Carbon::parse($v['actual_loading_start']) : null;
+        $actualStart = ! empty($v["actual_{$first}_start"]) ? Carbon::parse($v["actual_{$first}_start"]) : null;
         $actualEnd = ! empty($v["actual_{$last}_end"]) ? Carbon::parse($v["actual_{$last}_end"]) : null;
 
         $segments = [];
@@ -226,7 +232,7 @@ class LiveOrderHelper
         }
 
         // Site inspection done and pouring not started: the truck waits for the pump install.
-        if (! $running && ! $actualEnd && ! empty($v['actual_insp_end']) && empty($v['actual_pouring_start'])) {
+        if (! $pump && ! $running && ! $actualEnd && ! empty($v['actual_insp_end']) && empty($v['actual_pouring_start'])) {
             $running = 'waiting_pump';
         }
 
@@ -254,7 +260,7 @@ class LiveOrderHelper
         // The bar is drawn in the cell of the planned bar (the same row), from the actual start: its left is counted from the start of that cell.
         $layer = null;
         if ($actualStart && $segments) {
-            $left = self::offsetFrom($actualStart, Carbon::parse($v['planned_loading_start']), $slots);
+            $left = self::offsetFrom($actualStart, $plannedStart, $slots);
             $layer = $left === null ? null : ['left' => $left, 'width' => round(array_sum(array_map(fn ($g) => $g['gap_px'] + $g['px'], $segments)), 1)];
         }
 
