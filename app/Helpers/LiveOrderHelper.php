@@ -115,7 +115,8 @@ class LiveOrderHelper
                 $pumpScheduleData = [];
                 $pumpScheduleStripeData = [];
                 $pump_i = 1;
-                $pumpDTFSsch = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, strtotime($pumpSch['planned_travel_start']));
+                // The bar starts at the QC start (start_minutes is taken from it), so its hour slot is the QC start's.
+                $pumpDTFSsch = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, strtotime($pumpSch['planned_qc_start']));
                 $dTFEsch = date(ConstantHelper::DATE_HOUR_ONLY_FORMAT, strtotime($pumpSch['planned_return_end']));
                 //Check if schedule is within time slot
                 foreach ($slots as $timeKey => $timeValue) {
@@ -618,8 +619,10 @@ class LiveOrderHelper
 
     public static function pumpScheduleData(array $value) : array
     {
-        $newStartDate = strtotime($value['planned_cleaning_end']) < strtotime($value['planned_qc_start']) ? strtotime($value['planned_cleaning_end']) : strtotime($value['planned_qc_start']);
-        $newEndDate = strtotime($value['planned_cleaning_end']);
+        // From the QC start to the end of the return: the bar draws the return part too, so the cell must cover it.
+        $pumpEnd = $value['planned_return_end'] ?? $value['planned_cleaning_end'];
+        $newStartDate = strtotime($pumpEnd) < strtotime($value['planned_qc_start']) ? strtotime($pumpEnd) : strtotime($value['planned_qc_start']);
+        $newEndDate = strtotime($pumpEnd);
 
         $dTFS = date(ConstantHelper::COMPLETE_DATE_TIME_FORMAT, $newStartDate);
         $dTFE = date(ConstantHelper::COMPLETE_DATE_TIME_FORMAT, $newEndDate);
@@ -632,7 +635,7 @@ class LiveOrderHelper
         $colArr = [];
 
         $startDate = strtotime($value['planned_qc_start']);
-        $endDate = strtotime($value['planned_cleaning_end']);
+        $endDate = strtotime($pumpEnd);
 
         $startMinutes = date('i',$startDate);
         $endMinutes = date('i',$endDate);
@@ -655,6 +658,9 @@ class LiveOrderHelper
         $qcPixles = 1.5 * ((int) $value['planned_qc_time'] );
         $travelPixles = 1.5 * ((int) $value['planned_travel_time']);
         $inspPixels = 1.5 * ((int) $value['planned_insp_time']);
+        // The pump is installed between the site inspection and the pouring (up to an hour or more). Without it the pouring
+        // part of the bar sits that much too early on the timeline.
+        $installPixels = 1.5 * ((int) ($value['planned_install_time'] ?? 0));
         $pourPixles = 1.5 * ((int) $value['planned_pouring_time']);
         $cleanPixels = 1.5 * ((int) $value['planned_cleaning_time']);
         $returnPixles = 1.5 * ((int) $value['planned_return_time']);
@@ -664,7 +670,7 @@ class LiveOrderHelper
         $colspan =   ceil($hoursDifference) == 0 ? 1 : ceil($hoursDifference);
 
         if((int)$endMinutes > 0){
-            $colspan += 1; 
+            $colspan += 1;
         }
         for ($i = 1; $i <= $colspan * 6; $i++) {
             array_push($colArr, $i);
@@ -690,6 +696,7 @@ class LiveOrderHelper
             'planned_total_pixels' => $totalPixles,
             'planned_qc_pixels' => $qcPixles,
             'planned_travel_pixels' => $travelPixles,
+            'planned_install_pixels' => $installPixels,
             'planned_pouring_pixels' => $pourPixles,
             'planned_insp_pixels' => $inspPixels,
             'planned_cleaning_pixels' => $cleanPixels,

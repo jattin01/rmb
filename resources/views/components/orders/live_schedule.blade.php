@@ -362,6 +362,9 @@
                                                                             class="dots-box onsite"></span> Onsite
                                                                         Inspection </span>
                                                                     <span class="schedule-chartvalue mr-sm-2 mr-1"> <span
+                                                                            class="dots-box" style="background:#FFBA00"></span> Pump install
+                                                                    </span>
+                                                                    <span class="schedule-chartvalue mr-sm-2 mr-1"> <span
                                                                             class="dots-box  pouring"></span> Pouring
                                                                     </span>
                                                                     <span class="schedule-chartvalue mr-sm-2 mr-1"> <span
@@ -392,6 +395,135 @@
                                                                 <td></td>
 
                                                             </tr>
+
+                                                            @foreach ($res['pump_schedule'] as $psch)
+                                                                <tr
+                                                                    class = "schedule-graph-hidden schedule-graph-{{ isset($res['order_no']) ? $res['order_no'] : '' }}">
+                                                                    <td>
+                                                                        <div
+                                                                            class="d-flex align-items-center justify-content-between">
+                                                                            <div>
+                                                                                Pump {{ $psch['pump'] }}
+                                                                            </div>
+
+                                                                            <div>
+                                                                                <img src="{{ asset('assets/img/light-info.svg') }}"
+                                                                                    alt="">
+                                                                            </div>
+                                                                        </div>
+                                                                    </td>
+
+                                                                    @foreach ($psch['resultData'] as $pschResData)
+                                                                        <td
+                                                                            colspan="{{ isset($pschResData['colspan']) ? $pschResData['colspan'] : 0 }}">
+
+                                                                            @if (isset($pschResData['id']))
+                                                                                <div class="main-progressbox">
+                                                                                    <style>
+                                                                                        .chartmiddlelineDynamic{{ $pschResData['id'] }}::after {
+                                                                                            content: " ";
+                                                                                            border-bottom: 3px solid #000000;
+                                                                                            left: 0;
+                                                                                            position: absolute;
+                                                                                            top: 9px;
+                                                                                            width: {{ $pschResData['live_marker_width'] }}px;
+                                                                                        }
+                                                                                    </style>
+                                                                                    <div class="progress constructions-chart chartmiddlelineDynamic{{ $pschResData['id'] }}"
+                                                                                        style = "margin-left:{{ $pschResData['start_minutes'] . 'px' }};">
+                                                                                        @if ($pschResData['qc_delay_pixels'])
+                                                                                            <div class="progress-bar red"
+                                                                                                data-toggle="tooltip"
+                                                                                                data-placement="bottom"
+                                                                                                title="Delay"
+                                                                                                role="progressbar"
+                                                                                                style="padding : 0%; width :  {{ $pschResData['qc_delay_pixels'] ? $pschResData['qc_delay_pixels'] . 'px' : '10%' }}"
+                                                                                                aria-valuemin="0"
+                                                                                                aria-valuemax="100"></div>
+                                                                                        @endif
+                                                                                        <div class="progress-bar pink"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_qc_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_qc_end'])->format('h:i A') . ' (' . $psch['planned_qc_time'] . ' mins)' }}"
+                                                                                            role="progressbar"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_qc_pixels'] ? $pschResData['planned_qc_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                        <div class="progress-bar purple"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_travel_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_travel_end'])->format('h:i A') . ' (' . $psch['planned_travel_time'] . ' mins)' }}"
+                                                                                            role="progressbar"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_travel_pixels'] ? $pschResData['planned_travel_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                        <div class="progress-bar dark-green"
+                                                                                            role="progressbar"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_insp_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_insp_end'])->format('h:i A') . ' (' . $psch['planned_insp_time'] . ' mins)' }}"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_insp_pixels'] ? $pschResData['planned_insp_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                        @if (! empty($pschResData['planned_install_pixels']))
+                                                                                            <div class="progress-bar yellow"
+                                                                                                data-toggle="tooltip"
+                                                                                                data-placement="bottom"
+                                                                                                title="{{ 'Install ' . Carbon\Carbon::parse($psch['planned_install_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_install_end'])->format('h:i A') . ' (' . $psch['planned_install_time'] . ' mins)' }}"
+                                                                                                role="progressbar"
+                                                                                                style="padding : 0%; width :  {{ $pschResData['planned_install_pixels'] . 'px' }}"
+                                                                                                aria-valuemin="0"
+                                                                                                aria-valuemax="100"></div>
+                                                                                        @endif
+                                                                                        <div class="progress-bar dark-blue"
+                                                                                            role="progressbar"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_pouring_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_pouring_end'])->format('h:i A') . ' (' . $psch['planned_pouring_time'] . ' mins)' }}"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_pouring_pixels'] ? $pschResData['planned_pouring_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                        <div class="progress-bar nevy-blue"
+                                                                                            role="progressbar"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_cleaning_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_cleaning_end'])->format('h:i A') . ' (' . $psch['planned_cleaning_time'] . ' mins)' }}"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_cleaning_pixels'] ? $pschResData['planned_cleaning_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                        <div class="progress-bar light-green"
+                                                                                            role="progressbar"
+                                                                                            data-toggle="tooltip"
+                                                                                            data-placement="bottom"
+                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_return_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_return_end'])->format('h:i A') . ' (' . $psch['planned_return_time'] . ' mins)' }}"
+                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_return_pixels'] ? $pschResData['planned_return_pixels'] . 'px' : '0%' }}"
+                                                                                            aria-valuemin="0"
+                                                                                            aria-valuemax="100"></div>
+                                                                                    </div>
+                                                                                </div>
+
+                                                                                <div class="stip-bgmainebox">
+                                                                                    @foreach ($pschResData['stripe'] as $pstripeSch)
+                                                                                        <span
+                                                                                            class="{{ $pstripeSch % 2 !== 0 ? 'white-stip' : 'frist-stip' }}"></span>
+                                                                                    @endforeach
+                                                                                </div>
+                                                                            @else
+                                                                                <div class="stip-bgmainebox">
+                                                                                    <span class="white-stip"></span>
+                                                                                    <span class="frist-stip"></span>
+                                                                                    <span class="white-stip"></span>
+                                                                                    <span class="frist-stip"></span>
+                                                                                    <span class="white-stip"></span>
+                                                                                    <span class="frist-stip"></span>
+                                                                                </div>
+                                                                            @endif
+                                                                        </td>
+                                                                    @endforeach
+
+                                                                </tr>
+                                                            @endforeach
+
 
                                                             @foreach ($res['schedule'] as $sch)
                                                                 <tr class = "schedule-graph-hidden schedule-graph-{{ $res['order_no'] }} {{ ! empty($sch['actual_row']['segments']) ? 'plan-faded' : '' }}"
@@ -667,124 +799,6 @@
                                                                                     @foreach ($schResData['stripe'] as $stripeSch)
                                                                                         <span
                                                                                             class="{{ $stripeSch % 2 !== 0 ? 'white-stip' : 'frist-stip' }}"></span>
-                                                                                    @endforeach
-                                                                                </div>
-                                                                            @else
-                                                                                <div class="stip-bgmainebox">
-                                                                                    <span class="white-stip"></span>
-                                                                                    <span class="frist-stip"></span>
-                                                                                    <span class="white-stip"></span>
-                                                                                    <span class="frist-stip"></span>
-                                                                                    <span class="white-stip"></span>
-                                                                                    <span class="frist-stip"></span>
-                                                                                </div>
-                                                                            @endif
-                                                                        </td>
-                                                                    @endforeach
-
-                                                                </tr>
-                                                            @endforeach
-
-                                                            @foreach ($res['pump_schedule'] as $psch)
-                                                                <tr
-                                                                    class = "schedule-graph-hidden schedule-graph-{{ isset($res['order_no']) ? $res['order_no'] : '' }}">
-                                                                    <td>
-                                                                        <div
-                                                                            class="d-flex align-items-center justify-content-between">
-                                                                            <div>
-                                                                                Pump {{ $psch['pump'] }}
-                                                                            </div>
-
-                                                                            <div>
-                                                                                <img src="{{ asset('assets/img/light-info.svg') }}"
-                                                                                    alt="">
-                                                                            </div>
-                                                                        </div>
-                                                                    </td>
-
-                                                                    @foreach ($psch['resultData'] as $pschResData)
-                                                                        <td
-                                                                            colspan="{{ isset($pschResData['colspan']) ? $pschResData['colspan'] : 0 }}">
-
-                                                                            @if (isset($pschResData['id']))
-                                                                                <div class="main-progressbox">
-                                                                                    <style>
-                                                                                        .chartmiddlelineDynamic{{ $pschResData['id'] }}::after {
-                                                                                            content: " ";
-                                                                                            border-bottom: 3px solid #000000;
-                                                                                            left: 0;
-                                                                                            position: absolute;
-                                                                                            top: 9px;
-                                                                                            width: {{ $pschResData['live_marker_width'] }}px;
-                                                                                        }
-                                                                                    </style>
-                                                                                    <div class="progress constructions-chart chartmiddlelineDynamic{{ $pschResData['id'] }}"
-                                                                                        style = "margin-left:{{ $pschResData['start_minutes'] . 'px' }};">
-                                                                                        @if ($pschResData['qc_delay_pixels'])
-                                                                                            <div class="progress-bar red"
-                                                                                                data-toggle="tooltip"
-                                                                                                data-placement="bottom"
-                                                                                                title="Delay"
-                                                                                                role="progressbar"
-                                                                                                style="padding : 0%; width :  {{ $pschResData['qc_delay_pixels'] ? $pschResData['qc_delay_pixels'] . 'px' : '10%' }}"
-                                                                                                aria-valuemin="0"
-                                                                                                aria-valuemax="100"></div>
-                                                                                        @endif
-                                                                                        <div class="progress-bar pink"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_qc_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_qc_end'])->format('h:i A') . ' (' . $psch['planned_qc_time'] . ' mins)' }}"
-                                                                                            role="progressbar"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_qc_pixels'] ? $pschResData['planned_qc_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                        <div class="progress-bar purple"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_travel_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_travel_end'])->format('h:i A') . ' (' . $psch['planned_travel_time'] . ' mins)' }}"
-                                                                                            role="progressbar"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_travel_pixels'] ? $pschResData['planned_travel_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                        <div class="progress-bar dark-green"
-                                                                                            role="progressbar"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_insp_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_insp_end'])->format('h:i A') . ' (' . $psch['planned_insp_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_insp_pixels'] ? $pschResData['planned_insp_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                        <div class="progress-bar dark-blue"
-                                                                                            role="progressbar"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_pouring_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_pouring_end'])->format('h:i A') . ' (' . $psch['planned_pouring_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_pouring_pixels'] ? $pschResData['planned_pouring_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                        <div class="progress-bar nevy-blue"
-                                                                                            role="progressbar"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_cleaning_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_cleaning_end'])->format('h:i A') . ' (' . $psch['planned_cleaning_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_cleaning_pixels'] ? $pschResData['planned_cleaning_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                        <div class="progress-bar light-green"
-                                                                                            role="progressbar"
-                                                                                            data-toggle="tooltip"
-                                                                                            data-placement="bottom"
-                                                                                            title="{{ Carbon\Carbon::parse($psch['planned_return_start'])->format('h:i A') . ' to ' . Carbon\Carbon::parse($psch['planned_return_end'])->format('h:i A') . ' (' . $psch['planned_return_time'] . ' mins)' }}"
-                                                                                            style="padding : 0%; width :  {{ $pschResData['planned_return_pixels'] ? $pschResData['planned_return_pixels'] . 'px' : '0%' }}"
-                                                                                            aria-valuemin="0"
-                                                                                            aria-valuemax="100"></div>
-                                                                                    </div>
-                                                                                </div>
-
-                                                                                <div class="stip-bgmainebox">
-                                                                                    @foreach ($pschResData['stripe'] as $pstripeSch)
-                                                                                        <span
-                                                                                            class="{{ $pstripeSch % 2 !== 0 ? 'white-stip' : 'frist-stip' }}"></span>
                                                                                     @endforeach
                                                                                 </div>
                                                                             @else
